@@ -195,8 +195,9 @@ html.dark .text-emerald-700 {
 }
 
 html.dark .bg-rose-50,
+html.dark .bg-rose-50\/70,
 html.dark .bg-red-50 {
-  background-color: rgba(225, 29, 72, 0.15) !important;
+  background-color: rgba(225, 29, 72, 0.16) !important;
 }
 
 html.dark .hover\:bg-rose-50:hover {
@@ -204,15 +205,17 @@ html.dark .hover\:bg-rose-50:hover {
 }
 
 html.dark .border-rose-200,
+html.dark .border-rose-300,
 html.dark .border-red-200 {
-  border-color: rgba(244, 63, 94, 0.35) !important;
+  border-color: rgba(251, 113, 133, 0.45) !important;
 }
 
+html.dark .text-rose-800,
 html.dark .text-rose-700,
 html.dark .text-rose-600,
 html.dark .text-red-700,
 html.dark .text-red-600 {
-  color: #fda4af !important;
+  color: #fecdd3 !important;
 }
 
 html.dark .hover\:bg-slate-50:hover,

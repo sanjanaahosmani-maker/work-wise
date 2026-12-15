@@ -223,6 +223,7 @@ export function VoiceAssistantMode({ onSessionCompleted }: VoiceAssistantModePro
   const handleStartVoiceSession = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    voice.unlockAudio();
 
     if (!consentGranted) {
       setError('Please confirm microphone consent before starting the Voice Assistant.');
@@ -278,11 +279,16 @@ export function VoiceAssistantMode({ onSessionCompleted }: VoiceAssistantModePro
     }
   };
 
-  const handleMicToggle = () => {
+  const handleMicToggle = async () => {
+    voice.unlockAudio();
     if (voice.engineState === 'listening') {
-      const liveText = (
+      let liveText = (
         `${voice.finalTranscript} ${voice.interimTranscript}`.trim() || manualDraft.trim()
       );
+      if (!liveText) {
+        voice.setEngineState('processing');
+        liveText = (await voice.transcribeRecordedChunks(true)).trim();
+      }
       if (liveText) {
         void handleTurnSubmit(liveText, undefined, { hasAudio: saveRawAudio });
       } else {
@@ -299,6 +305,7 @@ export function VoiceAssistantMode({ onSessionCompleted }: VoiceAssistantModePro
 
   const handleRepeatQuestion = () => {
     if (!currentQuestion) return;
+    voice.unlockAudio();
     voice.speakText(currentQuestion, () => {
       void voice.startListening();
     });

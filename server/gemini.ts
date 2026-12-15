@@ -2,6 +2,7 @@ import type {
   AnswerFeedback,
   AtsDeepReview,
   ExperienceLevel,
+  FakeJobAnalysisResult,
   InterviewQuestion,
   ResumeFormData,
   ResumeOptimization,
@@ -9,6 +10,7 @@ import type {
   StudyPathMap,
   TopicDetails,
 } from '../src/types.js';
+import { analyzeFakeJobPosting, type FakeJobInput } from '../src/utils/fakeJobScoring.js';
 import {
   buildFallbackAtsDeepReview,
   buildFallbackQuestions,
@@ -1130,5 +1132,184 @@ Return a detailed JSON evaluation scoring confidence, answeringAbility, communic
     }
     throw err;
   }
+}
+
+export async function analyzeFakeJobWithAI(input: FakeJobInput): Promise<FakeJobAnalysisResult> {
+  const baseline = analyzeFakeJobPosting(input);
+
+  const prompt = `Audit the following job posting or recruiter outreach for employment scam, phishing, or fraud risk.
+Combine the deterministic technical checks already computed with contextual analysis of tone, role specificity, company plausibility, and social-engineering patterns.
+
+Job Title: ${input.jobTitle || '(Not provided)'}
+Company Name: ${input.companyName || '(Not provided)'}
+Recruiter Email or Job URL: ${input.sourceUrlOrEmail || '(Not provided)'}
+Offered Compensation: ${input.salaryRange || '(Not provided)'}
+
+Job Description / Recruiter Message:
+${input.jobDescription || '(Not provided)'}
+
+Deterministic Pre-Check Summary:
+- Baseline Risk Score: ${baseline.risk_score}/100 (${baseline.verdict_label})
+- Signals: ${baseline.signals.map((s) => `${s.label}=${s.status}`).join(', ')}
+
+Return ONLY valid JSON matching the schema. Do not invent facts that contradict obvious deterministic red flags (e.g., if a free @gmail.com email, Telegram interview, or equipment-check fee was detected, keep risk_score high).`;
+
+  try {
+    const response = await generateWithRetry((model) => ({
+      model,
+      contents: prompt,
+      config: {
+        systemInstruction:
+          'You are a cybersecurity and recruitment-trust analyst protecting job seekers from employment scams. Be precise, objective, and actionable.',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            risk_score: { type: Type.INTEGER },
+            verdict: {
+              type: Type.STRING,
+              enum: ['likely_legitimate', 'caution_advised', 'high_risk_scam'],
+            },
+            summary: { type: Type.STRING },
+            red_flags: { type: Type.ARRAY, items: { type: Type.STRING } },
+            trust_indicators: { type: Type.ARRAY, items: { type: Type.STRING } },
+            recommended_actions: { type: Type.ARRAY, items: { type: Type.STRING } },
+          },
+          required: [
+            'risk_score',
+            'verdict',
+            'summary',
+            'red_flags',
+            'trust_indicators',
+            'recommended_actions',
+          ],
+        },
+      },
+    }));
+
+    const parsed = parseJsonSafe<{
+      risk_score?: number;
+      verdict?: 'likely_legitimate' | 'caution_advised' | 'high_risk_scam';
+      summary?: string;
+      red_flags?: string[];
+      trust_indicators?: string[];
+      recommended_actions?: string[];
+    }>(response.text, 'fake job analysis');
+
+    const hasHardFail = baseline.signals.some((s) => s.status === 'fail');
+    const rawScore = Number.isFinite(Number(parsed.risk_score))
+      ? Math.max(0, Math.min(100, Math.round(Number(parsed.risk_score))))
+      : baseline.risk_score;
+    const blendedScore = hasHardFail
+      ? Math.max(rawScore, baseline.risk_score)
+      : Math.round(rawScore * 0.65 + baseline.risk_score * 0.35);
+
+    const verdict =
+      blendedScore >= 60
+        ? 'high_risk_scam'
+        : blendedScore >= 30
+          ? 'caution_advised'
+          : 'likely_legitimate';
+
+    const verdictLabel =
+      verdict === 'high_risk_scam'
+        ? 'High-Risk Scam Signals'
+        : verdict === 'caution_advised'
+          ? 'Caution Advised'
+          : 'Likely Legitimate';
+
+    const dedupe = (primary: string[], extra: string[]) => {
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const item of [...primary, ...extra]) {
+        const clean = typeof item === 'string' ? item.trim() : '';
+        if (!clean) continue;
+        const key = clean.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push(clean);
+        }
+      }
+      return out.slice(0, 6);
+    };
+
+    return {
+      ...baseline,
+      risk_score: blendedScore,
+      verdict,
+      verdict_label: verdictLabel,
+      summary: parsed.summary?.trim() || baseline.summary,
+      red_flags: dedupe(baseline.red_flags, parsed.red_flags ?? []),
+      trust_indicators: dedupe(baseline.trust_indicators, parsed.trust_indicators ?? []),
+      recommended_actions: dedupe(parsed.recommended_actions ?? [], baseline.recommended_actions),
+      ai_enhanced: true,
+    };
+  } catch {
+    return baseline;
+  }
+}
+
+export async function transcribeVoiceAudioWithAI(
+  audioBase64: string,
+  mimeType = 'audio/webm'
+): Promise<string> {
+  const apiKey = getGroqApiKey();
+  const cleanedBase64 = audioBase64.includes(',')
+    ? audioBase64.slice(audioBase64.indexOf(',') + 1)
+    : audioBase64;
+  const buffer = Buffer.from(cleanedBase64, 'base64');
+  if (buffer.byteLength < 256) {
+    return '';
+  }
+
+  const cleanMime = mimeType.split(';')[0].trim() || 'audio/webm';
+  const ext = cleanMime.includes('mp4')
+    ? 'mp4'
+    : cleanMime.includes('ogg')
+      ? 'ogg'
+      : cleanMime.includes('wav')
+        ? 'wav'
+        : 'webm';
+
+  const models = ['whisper-large-v3-turbo', 'whisper-large-v3'];
+  let lastError: unknown;
+
+  for (const model of models) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const form = new FormData();
+      form.append('file', new Blob([buffer], { type: cleanMime }), `speech.${ext}`);
+      form.append('model', model);
+      form.append('language', 'en');
+      form.append('response_format', 'json');
+
+      const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: form,
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`Groq Whisper error (${res.status}): ${errText || res.statusText}`);
+      }
+
+      const data = (await res.json()) as { text?: string };
+      return (data.text ?? '').trim();
+    } catch (err) {
+      lastError = err;
+      if (!isTransientDemandError(err)) {
+        throw err;
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  throw lastError;
 }
 

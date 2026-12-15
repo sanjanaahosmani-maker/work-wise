@@ -11,6 +11,7 @@ import {
   verifySessionToken,
 } from './server/authStore.js';
 import {
+  analyzeFakeJobWithAI,
   correctAndStructureResumeWithAI,
   deepReviewAtsWithAI,
   evaluateAnswerWithAI,
@@ -22,6 +23,7 @@ import {
   generateVoiceOpeningWithAI,
   analyzeVoiceInterviewWithAI,
   optimizeResumeWithAI,
+  transcribeVoiceAudioWithAI,
 } from './server/gemini.js';
 import {
   extractResumeTextFromBase64,
@@ -121,7 +123,11 @@ export function createApiApp() {
   const app = express();
 
   app.use((req, res, next) => {
-    if (req.path === '/api/ats/extract-file' || req.path === '/api/resume/correct-from-file') {
+    if (
+      req.path === '/api/ats/extract-file' ||
+      req.path === '/api/resume/correct-from-file' ||
+      req.path === '/api/voice-interview/transcribe'
+    ) {
       express.json({ limit: '8mb' })(req, res, next);
     } else {
       express.json({ limit: '1mb' })(req, res, next);
@@ -767,6 +773,23 @@ export function createApiApp() {
     res.json({ success: true, history });
   });
 
+  app.post('/api/voice-interview/transcribe', async (req: Request, res: Response) => {
+    const audioBase64 = asString(req.body?.audio_base64, 10_000_000);
+    const mimeType = asString(req.body?.mime_type, 100) || 'audio/webm';
+
+    if (!audioBase64) {
+      res.status(400).json({ success: false, error: 'Audio payload is required.' });
+      return;
+    }
+
+    try {
+      const transcript = await transcribeVoiceAudioWithAI(audioBase64, mimeType);
+      res.json({ success: true, transcript });
+    } catch (err) {
+      handleApiError(res, err, 'Failed to transcribe voice audio.');
+    }
+  });
+
   app.post('/api/voice-interview/start', async (req: Request, res: Response) => {
     const role = asString(req.body?.role, 120);
     const rawType = asString(req.body?.interview_type, 40).toLowerCase();
@@ -977,6 +1000,38 @@ export function createApiApp() {
       });
     } catch (err) {
       handleApiError(res, err, 'Failed to generate Voice Assistant session report.');
+    }
+  });
+
+  // ========================
+  // FAKE JOB DETECTION ROUTE
+  // ========================
+  app.post('/api/fake-job/analyze', async (req: Request, res: Response) => {
+    const jobTitle = asString(req.body?.job_title, 200);
+    const companyName = asString(req.body?.company_name, 200);
+    const sourceUrlOrEmail = asString(req.body?.source_url_or_email, 300);
+    const salaryRange = asString(req.body?.salary_range, 160);
+    const jobDescription = asString(req.body?.job_description, 15000);
+
+    if (!jobDescription && !sourceUrlOrEmail && !jobTitle) {
+      res.status(400).json({
+        success: false,
+        error: 'Please enter a job description, recruiter email/URL, or job details to analyze.',
+      });
+      return;
+    }
+
+    try {
+      const analysis = await analyzeFakeJobWithAI({
+        jobTitle,
+        companyName,
+        sourceUrlOrEmail,
+        salaryRange,
+        jobDescription,
+      });
+      res.json({ success: true, analysis });
+    } catch (err) {
+      handleApiError(res, err, 'Failed to analyze job posting.');
     }
   });
 

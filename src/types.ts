@@ -150,3 +150,27 @@ export interface StudyConceptRedirectPayload {
   idealAnswer: string;
   keyPoints?: string[];
 }
+
+export type FakeJobVerdict = 'likely_legitimate' | 'caution_advised' | 'high_risk_scam';
+
+export type VerificationSignalStatus = 'pass' | 'warning' | 'fail' | 'unknown';
+
+export interface FakeJobVerificationSignal {
+  key: 'domain_match' | 'contact_verification' | 'compensation_realism' | 'payment_fee_flags';
+  label: string;
+  status: VerificationSignalStatus;
+  summary: string;
+}
+
+export interface FakeJobAnalysisResult {
+  risk_score: number;
+  verdict: FakeJobVerdict;
+  verdict_label: string;
+  confidence: 'High' | 'Medium' | 'Low';
+  summary: string;
+  signals: FakeJobVerificationSignal[];
+  red_flags: string[];
+  trust_indicators: string[];
+  recommended_actions: string[];
+  ai_enhanced: boolean;
+}
