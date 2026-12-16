@@ -33,12 +33,12 @@ import {
   FileExtractionError,
 } from './server/resumeExtractor.js';
 import {
-  appendVoiceQuestionTurn,
-  completeVoiceSession,
-  createVoiceSession,
-  getVoiceSession,
-  listCompletedVoiceReports,
-  recordVoiceAnswerTurn,
+  appendVoiceQuestionTurnAsync,
+  completeVoiceSessionAsync,
+  createVoiceSessionAsync,
+  getVoiceSessionAsync,
+  listCompletedVoiceReportsAsync,
+  recordVoiceAnswerTurnAsync,
 } from './server/voiceSessionStore.js';
 import { AVAILABLE_ROLES } from './src/data/catalog.js';
 import type {
@@ -143,6 +143,7 @@ function handleApiError(res: Response, err: unknown, fallbackMessage: string) {
 }
 
 export function createApiApp() {
+  initializeFirebase();
   const app = express();
 
   app.use((req, res, next) => {
@@ -668,7 +669,7 @@ export function createApiApp() {
       );
 
       // Use Firebase-enabled session creation
-      const session = createNewMockSession({
+      const session = await createNewMockSessionAsync({
         role,
         experience_level: experienceLevel,
         domain,
@@ -690,7 +691,7 @@ export function createApiApp() {
   app.post('/api/mock-interview/:sessionId/next', async (req: Request, res: Response) => {
     const sessionId = asString(req.params.sessionId, 80);
     // Use Firebase-enabled session retrieval
-    const session = getMockSession(sessionId);
+    const session = await getMockSessionAsync(sessionId);
     if (!session) {
       res.status(404).json({ success: false, error: 'Mock interview session not found.' });
       return;
@@ -733,7 +734,7 @@ export function createApiApp() {
       };
 
       // Use Firebase-enabled session update
-      const updatedSession = updateMockSession(sessionId, {
+      const updatedSession = await updateMockSessionAsync(sessionId, {
         feedback: [...session.feedback, entry],
         current_question_index: session.current_question_index + 1,
       });
@@ -768,15 +769,15 @@ export function createApiApp() {
     }
   });
 
-  app.post('/api/mock-interview/:sessionId/complete', (req: Request, res: Response) => {
+  app.post('/api/mock-interview/:sessionId/complete', async (req: Request, res: Response) => {
     const sessionId = asString(req.params.sessionId, 80);
-    const session = getMockSession(sessionId);
+    const session = await getMockSessionAsync(sessionId);
     if (!session) {
       res.status(404).json({ success: false, error: 'Mock interview session not found.' });
       return;
     }
 
-    const completedSession = updateMockSession(sessionId, {
+    const completedSession = await updateMockSessionAsync(sessionId, {
       status: 'completed',
       completed_at: new Date().toISOString(),
     });
@@ -810,10 +811,10 @@ export function createApiApp() {
   });
 
   // ========================
-  // VOICE ASSISTANT INTERVIEW ROUTES (SQLite persisted)
+  // VOICE ASSISTANT INTERVIEW ROUTES (SQLite + Firestore persisted)
   // ========================
-  app.get('/api/voice-interview/history', (_req: Request, res: Response) => {
-    const history = listCompletedVoiceReports(20);
+  app.get('/api/voice-interview/history', async (_req: Request, res: Response) => {
+    const history = await listCompletedVoiceReportsAsync(20);
     res.json({ success: true, history });
   });
 
@@ -863,7 +864,7 @@ export function createApiApp() {
     try {
       const opening = await generateVoiceOpeningWithAI(role, interviewType, difficulty);
       const sessionId = crypto.randomUUID();
-      createVoiceSession({
+      await createVoiceSessionAsync({
         id: sessionId,
         role,
         interviewType,
@@ -891,7 +892,7 @@ export function createApiApp() {
 
   app.post('/api/voice-interview/:sessionId/next', async (req: Request, res: Response) => {
     const sessionId = asString(req.params.sessionId, 80);
-    const session = getVoiceSession(sessionId);
+    const session = await getVoiceSessionAsync(sessionId);
     if (!session) {
       res.status(404).json({ success: false, error: 'Voice Assistant session not found.' });
       return;
@@ -938,7 +939,7 @@ export function createApiApp() {
             durationSeconds: 10,
           });
 
-    recordVoiceAnswerTurn({
+    await recordVoiceAnswerTurnAsync({
       sessionId,
       turnIndex: latestTurn.turnIndex,
       userAnswer: finalTranscript,
@@ -969,7 +970,7 @@ export function createApiApp() {
         askedQuestions: session.turns.map((t) => t.question),
       });
 
-      appendVoiceQuestionTurn({
+      await appendVoiceQuestionTurnAsync({
         sessionId,
         turnIndex: nextIndex,
         question: nextTurn.question,
@@ -993,7 +994,7 @@ export function createApiApp() {
 
   app.post('/api/voice-interview/:sessionId/complete', async (req: Request, res: Response) => {
     const sessionId = asString(req.params.sessionId, 80);
-    const session = getVoiceSession(sessionId);
+    const session = await getVoiceSessionAsync(sessionId);
     if (!session) {
       res.status(404).json({ success: false, error: 'Voice Assistant session not found.' });
       return;
@@ -1003,7 +1004,7 @@ export function createApiApp() {
       res.json({
         success: true,
         report: session.report,
-        history: listCompletedVoiceReports(20),
+        history: await listCompletedVoiceReportsAsync(20),
       });
       return;
     }
@@ -1036,11 +1037,11 @@ export function createApiApp() {
         turns: turnsToAnalyze,
       });
 
-      completeVoiceSession(sessionId, report);
+      await completeVoiceSessionAsync(sessionId, report);
       res.json({
         success: true,
         report,
-        history: listCompletedVoiceReports(20),
+        history: await listCompletedVoiceReportsAsync(20),
       });
     } catch (err) {
       handleApiError(res, err, 'Failed to generate Voice Assistant session report.');

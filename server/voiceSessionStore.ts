@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { COLLECTIONS, getFirestoreInstance, isFirebaseEnabled } from './firebase.js';
 import type { ExperienceLevel } from '../src/types.js';
 import type {
   SpeechTurnMetrics,
@@ -292,4 +293,148 @@ export function listCompletedVoiceReports(limit = 20): VoiceSessionReport[] {
     }
   }
   return reports.reverse();
+}
+
+async function saveVoiceSessionToFirestore(session: StoredVoiceSession): Promise<void> {
+  const db = getFirestoreInstance();
+  if (!db) return;
+  try {
+    await db.collection(COLLECTIONS.VOICE_SESSIONS).doc(session.id).set(session);
+  } catch (err) {
+    console.error('[VoiceSessionStore] Failed to save session to Firestore:', err);
+  }
+}
+
+export async function createVoiceSessionAsync(params: {
+  id: string;
+  role: string;
+  interviewType: VoiceInterviewType;
+  difficulty: ExperienceLevel;
+  targetQuestions: number;
+  consentGranted: boolean;
+  saveRawAudio: boolean;
+  firstQuestion: string;
+  firstIdealAnswer: string;
+}): Promise<StoredVoiceSession> {
+  const session = createVoiceSession(params);
+  if (isFirebaseEnabled()) {
+    await saveVoiceSessionToFirestore(session);
+  }
+  return session;
+}
+
+export async function getVoiceSessionAsync(
+  sessionId: string
+): Promise<StoredVoiceSession | null> {
+  const local = getVoiceSession(sessionId);
+  if (local) return local;
+
+  const db = getFirestoreInstance();
+  if (!db) return null;
+  try {
+    const doc = await db.collection(COLLECTIONS.VOICE_SESSIONS).doc(sessionId).get();
+    if (!doc.exists) return null;
+    return doc.data() as StoredVoiceSession;
+  } catch (err) {
+    console.error('[VoiceSessionStore] Failed to read session from Firestore:', err);
+    return null;
+  }
+}
+
+export async function recordVoiceAnswerTurnAsync(params: {
+  sessionId: string;
+  turnIndex: number;
+  userAnswer: string;
+  metrics: SpeechTurnMetrics;
+  hasAudio: boolean;
+}): Promise<void> {
+  if (getVoiceSession(params.sessionId)) {
+    recordVoiceAnswerTurn(params);
+  }
+  if (!isFirebaseEnabled()) return;
+  const session = await getVoiceSessionAsync(params.sessionId);
+  if (!session) return;
+  const updatedTurns = session.turns.map((t) =>
+    t.turnIndex === params.turnIndex
+      ? { ...t, userAnswer: params.userAnswer, metrics: params.metrics, hasAudio: params.hasAudio }
+      : t
+  );
+  await saveVoiceSessionToFirestore({ ...session, turns: updatedTurns });
+}
+
+export async function appendVoiceQuestionTurnAsync(params: {
+  sessionId: string;
+  turnIndex: number;
+  question: string;
+  idealAnswer: string;
+  isFollowUp: boolean;
+}): Promise<void> {
+  if (getVoiceSession(params.sessionId)) {
+    appendVoiceQuestionTurn(params);
+  }
+  if (!isFirebaseEnabled()) return;
+  const session = await getVoiceSessionAsync(params.sessionId);
+  if (!session) return;
+  const nextTurn: StoredVoiceTurn = {
+    id: params.turnIndex + 1,
+    sessionId: params.sessionId,
+    turnIndex: params.turnIndex,
+    question: params.question,
+    idealAnswer: params.idealAnswer,
+    isFollowUp: params.isFollowUp,
+    userAnswer: null,
+    metrics: null,
+    hasAudio: false,
+    createdAt: new Date().toISOString(),
+  };
+  const exists = session.turns.some((t) => t.turnIndex === params.turnIndex);
+  const updatedTurns = exists
+    ? session.turns.map((t) => (t.turnIndex === params.turnIndex ? nextTurn : t))
+    : [...session.turns, nextTurn];
+  await saveVoiceSessionToFirestore({ ...session, turns: updatedTurns });
+}
+
+export async function completeVoiceSessionAsync(
+  sessionId: string,
+  report: VoiceSessionReport
+): Promise<void> {
+  if (getVoiceSession(sessionId)) {
+    completeVoiceSession(sessionId, report);
+  }
+  if (!isFirebaseEnabled()) return;
+  const session = await getVoiceSessionAsync(sessionId);
+  if (!session) return;
+  await saveVoiceSessionToFirestore({
+    ...session,
+    status: 'completed',
+    completedAt: report.completedAt,
+    report,
+  });
+}
+
+export async function listCompletedVoiceReportsAsync(
+  limit = 20
+): Promise<VoiceSessionReport[]> {
+  if (!isFirebaseEnabled()) {
+    return listCompletedVoiceReports(limit);
+  }
+  const db = getFirestoreInstance();
+  if (!db) return listCompletedVoiceReports(limit);
+
+  try {
+    const snap = await db
+      .collection(COLLECTIONS.VOICE_SESSIONS)
+      .where('status', '==', 'completed')
+      .get();
+    const reports: VoiceSessionReport[] = [];
+    snap.forEach((doc) => {
+      const data = doc.data() as StoredVoiceSession;
+      if (data.report) reports.push(data.report);
+    });
+    reports.sort((a, b) => (a.completedAt || '').localeCompare(b.completedAt || ''));
+    return reports.slice(-limit);
+  } catch (err) {
+    console.error('[VoiceSessionStore] Failed to list reports from Firestore:', err);
+    return listCompletedVoiceReports(limit);
+  }
 }

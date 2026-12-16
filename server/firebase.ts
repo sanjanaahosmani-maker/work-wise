@@ -49,6 +49,11 @@ export function initializeFirebase(): boolean {
     }
 
     firestore = getFirestore(firebaseApp);
+    try {
+      firestore.settings({ ignoreUndefinedProperties: true });
+    } catch {
+      // Ignore if settings were already applied
+    }
     isFirebaseInitialized = true;
     console.log('[Firebase] Initialized successfully');
     return true;
