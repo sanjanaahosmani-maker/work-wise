@@ -382,7 +382,7 @@ export default function App() {
         </header>
 
         {/* Main Workspace Canvas */}
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-8 chat-doodle-bg">
           <div className="max-w-6xl mx-auto">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
