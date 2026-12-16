@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import {
   BookOpen,
   Briefcase,
@@ -47,6 +48,15 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen, onCloseMobile]);
+
   const handleSelect = (view: WorkspaceView) => {
     onNavigate(view);
     onCloseMobile();
