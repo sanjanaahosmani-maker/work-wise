@@ -309,7 +309,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F5F7F8] text-slate-900">
+    <div className="min-h-screen flex bg-[#F5F7F8] bg-doodle-pattern text-slate-900">
       <Sidebar
         activeView={activeView}
         onNavigate={setActiveView}
@@ -382,7 +382,7 @@ export default function App() {
         </header>
 
         {/* Main Workspace Canvas */}
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-8 chat-doodle-bg">
+        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
           <div className="max-w-6xl mx-auto">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div

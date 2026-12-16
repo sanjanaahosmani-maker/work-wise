@@ -189,7 +189,7 @@ export function LoginPage({ theme, onToggleTheme, onSuccess }: LoginPageProps) {
       </aside>
 
       {/* Right Authentication Canvas */}
-      <main className="lg:col-span-6 xl:col-span-5 flex flex-col justify-between p-0 lg:p-12 bg-[#F5F7F8] relative">
+      <main className="lg:col-span-6 xl:col-span-5 flex flex-col justify-between p-0 lg:p-12 bg-[#F5F7F8] bg-doodle-pattern relative">
         {/* Mobile Brand Showcase Banner */}
         <div className="lg:hidden bg-[#0B192C] text-white px-6 py-5 border-b border-[#172B47] space-y-3">
           <div className="flex items-center justify-between gap-4">
