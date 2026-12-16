@@ -49,11 +49,29 @@ interface UseVoiceEngineOptions {
 const DEFAULT_WAVEFORM = Array.from({ length: 18 }, () => 0.12);
 
 const MALE_VOICE_PATTERN =
-  /\b(david|mark|richard|george|guy|ryan|christopher|eric|roger|steffan|andrew|brian|tony|jason|davis|brandon|daniel|alex|fred|bruce|ralph|albert|aaron|arthur|oliver|thomas|paul|james|john|william|male)\b/i;
+  /\b(david|mark|richard|george|guy|ryan|christopher|eric|roger|steffan|andrew|brian|tony|jason|davis|brandon|daniel|alex|fred|bruce|ralph|albert|aaron|arthur|oliver|thomas|paul|james|john|william|ravi|prabhat|liam|connor|mitchell|wayne|sean|sam|rishi|reed|eddy|grandpa|junior|rocko|adam|ben|charlie|harry|jack|jacob|leo|lucas|max|noah|oscar|owen|peter|robert|simon|stephen|tim|victor|male)\b/i;
 
-const FEMALE_VOICE_PATTERNS = [
-  /microsoft aria|microsoft jenny|microsoft zira|google us english|google uk english female|samantha/i,
-  /\b(ava|emma|sonia|libby|natasha|susan|hazel|victoria|karen|moira|tessa|fiona|serena|female)\b/i,
+const SPECIFIC_FEMALE_VOICE_PATTERNS = [
+  /microsoft aria/i,
+  /microsoft jenny/i,
+  /google uk english female/i,
+  /google us english/i,
+  /microsoft zira/i,
+  /microsoft sonia/i,
+  /microsoft libby/i,
+  /microsoft natasha/i,
+  /\bsamantha\b/i,
+  /\bkaren\b/i,
+  /\bvictoria\b/i,
+  /\bserena\b/i,
+  /\bmoira\b/i,
+  /\btessa\b/i,
+  /\bfiona\b/i,
+  /\bhazel\b/i,
+  /\bsusan\b/i,
+  /\bava\b/i,
+  /\bemma\b/i,
+  /\bfemale\b/i,
 ];
 
 function pickFemaleVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
@@ -61,18 +79,16 @@ function pickFemaleVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice |
   const nonMale = voices.filter((v) => !MALE_VOICE_PATTERN.test(v.name));
   const enNonMale = nonMale.filter((v) => v.lang.toLowerCase().startsWith('en'));
 
-  for (const pattern of FEMALE_VOICE_PATTERNS) {
+  for (const pattern of SPECIFIC_FEMALE_VOICE_PATTERNS) {
     const match = enNonMale.find((v) => pattern.test(v.name));
     if (match) return match;
   }
 
-  for (const pattern of FEMALE_VOICE_PATTERNS) {
+  for (const pattern of SPECIFIC_FEMALE_VOICE_PATTERNS) {
     const match = nonMale.find((v) => pattern.test(v.name));
     if (match) return match;
   }
 
-  if (enNonMale.length > 0) return enNonMale[0];
-  if (nonMale.length > 0) return nonMale[0];
   return null;
 }
 
@@ -122,8 +138,10 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
   const autoSubmittedRef = useRef(false);
   const noSpeechWarnedRef = useRef(false);
   const speechRecognitionGotTextRef = useRef(false);
+  const lastSpeechResultMsRef = useRef<number>(0);
   const speechDisabledRef = useRef(false);
   const hadVoiceActivityRef = useRef(false);
+  const activeSpeechIdRef = useRef(0);
   const inFlightTranscribeRef = useRef<Promise<string> | null>(null);
   const pcmChunksRef = useRef<Float32Array[]>([]);
   const pcmSampleRateRef = useRef<number>(48000);
@@ -240,6 +258,7 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
   }, []);
 
   const stopSpeaking = useCallback(() => {
+    activeSpeechIdRef.current += 1;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -283,6 +302,20 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
     const snapshotChunks = pcmChunksRef.current.slice();
     const sampleRate = pcmSampleRateRef.current || 48000;
 
+    if (!forceFinal && !hadVoiceActivityRef.current) {
+      let peak = 0;
+      for (let c = 0; c < snapshotChunks.length; c += 1) {
+        const chunk = snapshotChunks[c];
+        for (let i = 0; i < chunk.length; i += 16) {
+          const abs = Math.abs(chunk[i]);
+          if (abs > peak) peak = abs;
+        }
+      }
+      if (peak < 0.008) {
+        return finalTranscriptRef.current.trim();
+      }
+    }
+
     const run = (async () => {
       try {
         const blob = encodeMonoWav(snapshotChunks, sampleRate, 16000);
@@ -313,11 +346,17 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
           !hadVoiceActivityRef.current &&
           /^(thank you\.?|thanks\.?|thanks for watching\.?|you)$/i.test(clean);
 
-        if (clean && !isSilenceHallucination && !speechRecognitionGotTextRef.current) {
+        if (
+          clean &&
+          !isSilenceHallucination &&
+          (!speechRecognitionGotTextRef.current ||
+            clean.length > finalTranscriptRef.current.length)
+        ) {
           if (clean !== finalTranscriptRef.current) {
             finalTranscriptRef.current = clean;
             setFinalTranscript(clean);
             lastVoiceMsRef.current = Date.now();
+            lastSpeechResultMsRef.current = Date.now();
             silenceStartMsRef.current = null;
           }
           setVoiceError('');
@@ -325,7 +364,7 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
         return (!isSilenceHallucination ? clean : '') || finalTranscriptRef.current.trim();
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Voice transcription failed.';
-        if (forceFinal) {
+        if (forceFinal || speechDisabledRef.current) {
           setVoiceError(`${msg} You can retry or type your answer below.`);
         }
         return finalTranscriptRef.current.trim();
@@ -347,6 +386,7 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
     autoSubmittedRef.current = false;
     noSpeechWarnedRef.current = false;
     speechRecognitionGotTextRef.current = false;
+    lastSpeechResultMsRef.current = 0;
     speechDisabledRef.current = false;
     hadVoiceActivityRef.current = false;
     pcmChunksRef.current = [];
@@ -364,6 +404,7 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
     autoSubmittedRef.current = false;
     noSpeechWarnedRef.current = false;
     speechRecognitionGotTextRef.current = false;
+    lastSpeechResultMsRef.current = Date.now();
     speechDisabledRef.current = false;
     hadVoiceActivityRef.current = false;
     pcmChunksRef.current = [];
@@ -506,6 +547,7 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
               finalTranscriptRef.current = updatedFinal;
               setFinalTranscript(updatedFinal);
               lastVoiceMsRef.current = Date.now();
+              lastSpeechResultMsRef.current = Date.now();
               silenceStartMsRef.current = null;
             }
             interimTranscriptRef.current = nextInterim.trim();
@@ -514,6 +556,7 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
               speechRecognitionGotTextRef.current = true;
               hadVoiceActivityRef.current = true;
               lastVoiceMsRef.current = Date.now();
+              lastSpeechResultMsRef.current = Date.now();
               silenceStartMsRef.current = null;
             }
           };
@@ -529,7 +572,11 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
                 stopAudioPipeline();
                 setEngineState('idle');
               }
-            } else if (ev.error === 'network' || ev.error === 'audio-capture') {
+            } else if (
+              ev.error === 'network' ||
+              ev.error === 'audio-capture' ||
+              ev.error === 'language-not-supported'
+            ) {
               // Browser SpeechRecognition service is unavailable; switch seamlessly to Groq Whisper mic transcription
               speechDisabledRef.current = true;
               try {
@@ -540,6 +587,7 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
             } else if (ev.error === 'no-speech') {
               if (
                 !finalTranscriptRef.current &&
+                !hadVoiceActivityRef.current &&
                 !noSpeechWarnedRef.current &&
                 audioChunksRef.current.length === 0
               ) {
@@ -551,6 +599,13 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
           };
 
           rec.onend = () => {
+            if (interimTranscriptRef.current.trim()) {
+              const merged = `${finalTranscriptRef.current} ${interimTranscriptRef.current}`.trim();
+              finalTranscriptRef.current = merged;
+              setFinalTranscript(merged);
+              interimTranscriptRef.current = '';
+              setInterimTranscript('');
+            }
             if (
               listeningActiveRef.current &&
               !pausedRef.current &&
@@ -590,21 +645,24 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
         setSpeechSupported(false);
       }
 
-      // Live Groq Whisper polling fallback when browser SpeechRecognition produces no text
+      // Live Groq Whisper polling fallback when browser SpeechRecognition produces no text or stalls
       if (whisperTimerRef.current !== null) {
         window.clearInterval(whisperTimerRef.current);
       }
       whisperTimerRef.current = window.setInterval(() => {
+        const speechStalled =
+          hadVoiceActivityRef.current &&
+          Date.now() - lastSpeechResultMsRef.current > 3500;
         if (
           listeningActiveRef.current &&
           !pausedRef.current &&
           !autoSubmittedRef.current &&
-          !speechRecognitionGotTextRef.current &&
-          pcmChunksRef.current.length > 0
+          pcmChunksRef.current.length > 0 &&
+          (!speechRecognitionGotTextRef.current || speechDisabledRef.current || speechStalled)
         ) {
           void transcribeRecordedChunks();
         }
-      }, 2000);
+      }, 1500);
 
       const dataArray = new Uint8Array(analyser.frequencyBinCount);
       const timeArray = new Uint8Array(analyser.fftSize);
@@ -640,7 +698,7 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
 
         const now = Date.now();
         if (!pausedRef.current) {
-          if (avgAmp > 0.018) {
+          if (avgAmp > 0.007 || timeRms > 0.005) {
             hadVoiceActivityRef.current = true;
             if (silenceStartMsRef.current !== null) {
               const gap = now - silenceStartMsRef.current;
@@ -678,14 +736,22 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
               const hasAudio = saveRawAudioRef.current;
               setEngineState('processing');
               void transcribeRecordedChunks(true).then((whisperText) => {
-                stopAudioPipeline();
                 if (whisperText.trim()) {
+                  stopAudioPipeline();
                   const metrics = buildCurrentMetrics(whisperText);
                   onAutoSubmitRef.current?.(whisperText, metrics, hasAudio);
                 } else {
                   autoSubmittedRef.current = false;
+                  hadVoiceActivityRef.current = false;
+                  lastVoiceMsRef.current = Date.now();
+                  silenceStartMsRef.current = null;
                   setVoiceError("I didn't catch that, please repeat or type your answer below.");
-                  setEngineState('idle');
+                  if (listeningActiveRef.current) {
+                    setEngineState('listening');
+                    rafRef.current = requestAnimationFrame(tick);
+                  } else {
+                    setEngineState('idle');
+                  }
                 }
               });
               return;
@@ -734,9 +800,10 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
         return;
       }
 
+      const speechId = activeSpeechIdRef.current;
       let finished = false;
       const finish = () => {
-        if (finished) return;
+        if (finished || speechId !== activeSpeechIdRef.current) return;
         finished = true;
         setEngineState('idle');
         onDone?.();
@@ -744,16 +811,18 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
 
       try {
         const speakNow = (availableVoices: SpeechSynthesisVoice[]) => {
-          if (finished) return;
+          if (finished || speechId !== activeSpeechIdRef.current) return;
+          const femaleVoice = pickFemaleVoice(availableVoices);
+          if (!femaleVoice) {
+            // Keep only specific female voice version; never fall back to a male or unknown default voice
+            finish();
+            return;
+          }
           const utterance = new SpeechSynthesisUtterance(text);
           utterance.rate = 1.0;
-          const femaleVoice = pickFemaleVoice(availableVoices);
-          if (femaleVoice) {
-            utterance.voice = femaleVoice;
-            utterance.pitch = 1.0;
-          } else {
-            utterance.pitch = 1.08;
-          }
+          utterance.voice = femaleVoice;
+          utterance.lang = femaleVoice.lang || 'en-US';
+          utterance.pitch = 1.0;
           utterance.onend = finish;
           utterance.onerror = finish;
           window.speechSynthesis.speak(utterance);
@@ -761,7 +830,11 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
           // Fallback safety timer in case browser speechSynthesis stalls or has 0 audio devices
           const estDurationMs = Math.max(2500, Math.min(12000, text.split(/\s+/).length * 420));
           window.setTimeout(() => {
-            if (!finished && !window.speechSynthesis.speaking) {
+            if (
+              !finished &&
+              speechId === activeSpeechIdRef.current &&
+              !window.speechSynthesis.speaking
+            ) {
               finish();
             }
           }, estDurationMs);
@@ -775,7 +848,7 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
           // Wait briefly for browser voiceschanged so OS default male voice is avoided
           let started = false;
           const onVoicesLoaded = () => {
-            if (started) return;
+            if (started || speechId !== activeSpeechIdRef.current) return;
             started = true;
             window.speechSynthesis.removeEventListener?.('voiceschanged', onVoicesLoaded);
             const loaded = window.speechSynthesis.getVoices();
@@ -783,7 +856,7 @@ export function useVoiceEngine(options: UseVoiceEngineOptions = {}) {
             speakNow(loaded);
           };
           window.speechSynthesis.addEventListener?.('voiceschanged', onVoicesLoaded);
-          window.setTimeout(onVoicesLoaded, 180);
+          window.setTimeout(onVoicesLoaded, 600);
         }
       } catch {
         finish();

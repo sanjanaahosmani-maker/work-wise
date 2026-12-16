@@ -1,12 +1,4 @@
-import {
-  ArrowRight,
-  BookOpen,
-  CheckSquare,
-  FileText,
-  MessageSquareText,
-  ShieldAlert,
-  Video,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { motion } from 'motion/react';
 import {
   Bar,
@@ -24,70 +16,6 @@ interface OverviewPageProps {
   stats: WorkspaceStats;
   onNavigate: (view: WorkspaceView) => void;
 }
-
-const SUITE_MODULES: {
-  id: WorkspaceView;
-  title: string;
-  meta: string;
-  description: string;
-  cta: string;
-  icon: typeof FileText;
-}[] = [
-  {
-    id: 'resume-builder',
-    title: 'Resume Builder',
-    meta: 'File & LinkedIn · AI Edit',
-    description:
-      'Draft from scratch, import any resume file, or pull LinkedIn details into a clean single-column ATS resume.',
-    cta: 'Open Resume Builder',
-    icon: FileText,
-  },
-  {
-    id: 'ats-checker',
-    title: 'ATS Checker',
-    meta: 'Keyword Match · Audit',
-    description:
-      'Score your resume against a job description to uncover missing keywords, structural risks, and bullet rewrites.',
-    cta: 'Analyze Resume',
-    icon: CheckSquare,
-  },
-  {
-    id: 'interview-qa',
-    title: 'Interview Q&A',
-    meta: 'Exam Mode · Know More',
-    description:
-      'Practice role-specific questions one by one, receive instant rubric scoring, and jump straight to study guides.',
-    cta: 'Open Interview Q&A',
-    icon: MessageSquareText,
-  },
-  {
-    id: 'study-concepts',
-    title: 'Study Concepts',
-    meta: '3 Tiers · Deep Dives',
-    description:
-      'Follow structured learning paths from Beginner to Advanced with core concepts, pitfalls, and curated links.',
-    cta: 'Browse Study Path',
-    icon: BookOpen,
-  },
-  {
-    id: 'mock-interview',
-    title: 'Mock Interview',
-    meta: 'Voice & Text · Report',
-    description:
-      'Simulate a multi-question interview session with real-time tracking, answer evaluation, and summary reports.',
-    cta: 'Start Mock Session',
-    icon: Video,
-  },
-  {
-    id: 'fake-job-detection',
-    title: 'Fake Job Detection',
-    meta: 'Scam Signals · Listing Audit',
-    description:
-      'Inspect suspicious job listings, recruiter emails, and offers for red flags and verification cues.',
-    cta: 'Inspect Job Listing',
-    icon: ShieldAlert,
-  },
-];
 
 export function OverviewPage({ stats, onNavigate }: OverviewPageProps) {
   const trendData = buildPracticeTrendSeries(
@@ -270,55 +198,6 @@ export function OverviewPage({ stats, onNavigate }: OverviewPageProps) {
               />
             </BarChart>
           </ResponsiveContainer>
-        </div>
-      </section>
-
-      {/* Suite Modules Grid */}
-      <section aria-labelledby="suite-modules-heading">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-          <h2 id="suite-modules-heading" className="text-lg font-semibold text-slate-900">
-            Preparation Tools
-          </h2>
-          <p className="text-xs text-slate-500">
-            6 integrated modules · 12 engineering &amp; product roles
-          </p>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {SUITE_MODULES.map((mod) => {
-            const Icon = mod.icon;
-            return (
-              <div
-                key={mod.id}
-                onClick={() => onNavigate(mod.id)}
-                className="group cursor-pointer bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between card-elevated card-interactive hover:border-teal-300"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-teal-700 group-hover:scale-105 transition-transform duration-200">
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <span className="text-xs text-slate-500">{mod.meta}</span>
-                  </div>
-                  <h3 className="text-base font-semibold text-slate-900 mb-2">{mod.title}</h3>
-                  <p className="text-sm text-slate-600 leading-relaxed mb-5">{mod.description}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onNavigate(mod.id);
-                  }}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 hover:text-teal-600 transition-colors self-start"
-                >
-                  <span>{mod.cta}</span>
-                  <ArrowRight
-                    className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-1"
-                    aria-hidden="true"
-                  />
-                </button>
-              </div>
-            );
-          })}
         </div>
       </section>
     </div>

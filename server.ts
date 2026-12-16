@@ -151,7 +151,7 @@ export function createApiApp() {
       req.path === '/api/resume/correct-from-file' ||
       req.path === '/api/voice-interview/transcribe'
     ) {
-      express.json({ limit: '8mb' })(req, res, next);
+      express.json({ limit: '25mb' })(req, res, next);
     } else {
       express.json({ limit: '1mb' })(req, res, next);
     }
@@ -818,7 +818,7 @@ export function createApiApp() {
   });
 
   app.post('/api/voice-interview/transcribe', async (req: Request, res: Response) => {
-    const audioBase64 = asString(req.body?.audio_base64, 10_000_000);
+    const audioBase64 = asString(req.body?.audio_base64, 25_000_000);
     const mimeType = asString(req.body?.mime_type, 100) || 'audio/webm';
 
     if (!audioBase64) {

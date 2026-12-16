@@ -60,6 +60,11 @@ function isTransientDemandError(err: unknown): boolean {
   );
 }
 
+function isMissingApiKeyError(err: unknown): boolean {
+  const raw = err instanceof Error ? err.message : String(err ?? '');
+  return /GROQ_API_KEY is not configured/i.test(raw);
+}
+
 interface GenerateParams {
   model: string;
   contents: string;
@@ -476,7 +481,7 @@ export async function deepReviewAtsWithAI(
           : fallback.rewritten_bullets,
     };
   } catch (err) {
-    if (isTransientDemandError(err)) {
+    if (isTransientDemandError(err) || isMissingApiKeyError(err)) {
       return fallback;
     }
     throw err;
@@ -727,7 +732,7 @@ export async function generateTopicDetailsWithAI(
       resources: resources.length >= 2 ? resources : fallback.resources,
     };
   } catch (err) {
-    if (isTransientDemandError(err)) {
+    if (isTransientDemandError(err) || isMissingApiKeyError(err)) {
       return fallback;
     }
     throw err;
@@ -789,7 +794,7 @@ Generate:
       ideal_answer: parsed.ideal_answer?.trim() || fallbackIdeal,
     };
   } catch (err) {
-    if (isTransientDemandError(err)) {
+    if (isTransientDemandError(err) || isMissingApiKeyError(err)) {
       return {
         greeting: fallbackGreeting,
         question: fallbackQ,
@@ -817,10 +822,19 @@ export async function generateNextVoiceTurnWithAI(params: {
 }> {
   const shouldFollowUp = params.turnIndex % 2 === 0 && params.userAnswer.trim().length > 15;
   const fallbackAck = 'Thank you for walking through that.';
+  const askedSet = new Set(params.askedQuestions.map((q) => q.trim().toLowerCase()));
+  const fallbackPool = buildFallbackQuestions(
+    params.role,
+    params.difficulty,
+    params.interviewType,
+    Math.max(5, params.targetQuestions + 2)
+  );
+  const nextUnusedFallback =
+    fallbackPool.find((item) => !askedSet.has(item.question.trim().toLowerCase()))?.question ??
+    `How do you measure success and maintain quality in your day-to-day work as a ${params.role}?`;
   const fallbackQuestion = shouldFollowUp
     ? `Following up on your point, what specific trade-off or unexpected challenge did you run into there, and how would you handle it differently today?`
-    : buildFallbackQuestions(params.role, params.difficulty, params.interviewType, 1)[0]?.question ??
-      `How do you measure success and maintain quality in your day-to-day work as a ${params.role}?`;
+    : nextUnusedFallback;
   const fallbackIdeal =
     'Reference concrete metrics, highlight the key decision criteria or STAR action, and explain what you learned.';
 
@@ -865,7 +879,7 @@ Respond naturally like a real interviewer:
       isFollowUp: typeof parsed.isFollowUp === 'boolean' ? parsed.isFollowUp : shouldFollowUp,
     };
   } catch (err) {
-    if (isTransientDemandError(err)) {
+    if (isTransientDemandError(err) || isMissingApiKeyError(err)) {
       return {
         interviewerAck: fallbackAck,
         question: fallbackQuestion,
@@ -1127,7 +1141,7 @@ Return a detailed JSON evaluation scoring confidence, answeringAbility, communic
         parsed.practicePlan?.length >= 2 ? parsed.practicePlan : fallback.practicePlan,
     };
   } catch (err) {
-    if (isTransientDemandError(err)) {
+    if (isTransientDemandError(err) || isMissingApiKeyError(err)) {
       return fallback;
     }
     throw err;
@@ -1253,7 +1267,11 @@ export async function transcribeVoiceAudioWithAI(
   audioBase64: string,
   mimeType = 'audio/webm'
 ): Promise<string> {
-  const apiKey = getGroqApiKey();
+  const rawApiKey = (process.env.GROQ_API_KEY ?? process.env.GEMINI_API_KEY)?.trim();
+  if (!rawApiKey) {
+    return '';
+  }
+  const apiKey = rawApiKey;
   const cleanedBase64 = audioBase64.includes(',')
     ? audioBase64.slice(audioBase64.indexOf(',') + 1)
     : audioBase64;

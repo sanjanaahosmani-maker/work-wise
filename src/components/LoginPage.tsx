@@ -207,18 +207,13 @@ export function LoginPage({ theme, onToggleTheme, onSuccess }: LoginPageProps) {
               type="button"
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-100 bg-[#132642] border border-[#24426B] hover:bg-[#193255] rounded-lg transition-colors"
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="inline-flex h-8 w-8 items-center justify-center text-slate-100 bg-[#132642] border border-[#24426B] hover:bg-[#193255] rounded-lg transition-colors"
             >
               {theme === 'dark' ? (
-                <>
-                  <Sun className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                  Light
-                </>
+                <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
               ) : (
-                <>
-                  <Moon className="h-3.5 w-3.5 text-teal-300" aria-hidden="true" />
-                  Dark
-                </>
+                <Moon className="h-4 w-4 text-teal-300" aria-hidden="true" />
               )}
             </button>
           </div>
@@ -230,23 +225,18 @@ export function LoginPage({ theme, onToggleTheme, onSuccess }: LoginPageProps) {
         {/* Desktop Top Theme Toggle */}
         <div className="hidden lg:flex items-center justify-end">
           <motion.button
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.97 }}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
             type="button"
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors"
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="inline-flex h-8 w-8 items-center justify-center text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors"
           >
             {theme === 'dark' ? (
-              <>
-                <Sun className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                Light
-              </>
+              <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
             ) : (
-              <>
-                <Moon className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
-                Dark
-              </>
+              <Moon className="h-4 w-4 text-slate-600" aria-hidden="true" />
             )}
           </motion.button>
         </div>
