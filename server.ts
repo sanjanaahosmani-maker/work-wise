@@ -233,6 +233,84 @@ export function createApiApp() {
   });
 
   // ========================
+  // USER PROFILE & WORKSPACE STATS ROUTES (Firestore persisted)
+  // ========================
+  app.get('/api/user/data', async (req: Request, res: Response) => {
+    const token = getBearerToken(req);
+    const user = isFirebaseEnabled()
+      ? await verifySessionTokenAsync(token)
+      : verifySessionToken(token);
+    if (!user) {
+      res.status(401).json({ success: false, error: 'Not authenticated.' });
+      return;
+    }
+
+    const [profile, stats] = await Promise.all([
+      getUserProfileAsync(user.email),
+      getWorkspaceStatsAsync(user.email),
+    ]);
+    res.json({ success: true, profile, stats });
+  });
+
+  app.put('/api/user/profile', async (req: Request, res: Response) => {
+    const token = getBearerToken(req);
+    const user = isFirebaseEnabled()
+      ? await verifySessionTokenAsync(token)
+      : verifySessionToken(token);
+    if (!user) {
+      res.status(401).json({ success: false, error: 'Not authenticated.' });
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const profile = {
+      name: asString(body.name, 120) || user.name,
+      headline: asString(body.headline, 200),
+      targetRole: asString(body.targetRole, 120),
+      location: asString(body.location, 120),
+      bio: asString(body.bio, 2000),
+      photoDataUrl: asString(body.photoDataUrl, 3_000_000),
+    };
+
+    await saveUserProfileAsync(user.email, profile);
+    res.json({ success: true, profile });
+  });
+
+  app.put('/api/user/stats', async (req: Request, res: Response) => {
+    const token = getBearerToken(req);
+    const user = isFirebaseEnabled()
+      ? await verifySessionTokenAsync(token)
+      : verifySessionToken(token);
+    if (!user) {
+      res.status(401).json({ success: false, error: 'Not authenticated.' });
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const toInt = (val: unknown) =>
+      typeof val === 'number' && Number.isFinite(val) ? Math.max(0, Math.round(val)) : 0;
+    const toNullableScore = (val: unknown) =>
+      typeof val === 'number' && Number.isFinite(val)
+        ? Math.max(0, Math.min(100, Math.round(val)))
+        : null;
+
+    const stats = {
+      resumesBuilt: toInt(body.resumesBuilt),
+      atsChecksRun: toInt(body.atsChecksRun),
+      questionsPracticed: toInt(body.questionsPracticed),
+      topicsStudied: Array.isArray(body.topicsStudied)
+        ? body.topicsStudied.filter((t): t is string => typeof t === 'string').slice(0, 200)
+        : [],
+      mockSessionsCompleted: toInt(body.mockSessionsCompleted),
+      lastAtsScore: toNullableScore(body.lastAtsScore),
+      lastMockScore: toNullableScore(body.lastMockScore),
+    };
+
+    await saveWorkspaceStatsAsync(user.email, stats);
+    res.json({ success: true, stats });
+  });
+
+  // ========================
   // UTILITY ROUTES
   // ========================
   app.get('/api/roles', (_req: Request, res: Response) => {

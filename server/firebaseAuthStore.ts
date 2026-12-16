@@ -9,6 +9,7 @@ interface StoredUser {
   salt: string;
   passwordHash: string;
   createdAt: string;
+  lastLoginAt?: string;
 }
 
 const SESSION_SECRET =
@@ -321,9 +322,17 @@ export async function verifyAccountAsync(
     return { error: 'Invalid email or password.' };
   }
 
-  // Ensure in-memory cache is populated
+  // Ensure in-memory cache is populated and record last login timestamp in Firestore
+  const loginAt = new Date().toISOString();
+  stored.lastLoginAt = loginAt;
   usersByEmail.set(cleanEmail, stored);
   usersById.set(stored.id, stored);
+
+  if (useFirebase) {
+    saveUserToFirestore(stored).catch((err) => {
+      console.error('[FirebaseAuth] Failed to update lastLoginAt in Firestore:', err);
+    });
+  }
 
   return { user: toPublicUser(stored) };
 }

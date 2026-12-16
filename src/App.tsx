@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Menu, MessageSquareText, Moon, Sun } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AtsCheckerPage } from './components/AtsCheckerPage';
@@ -114,6 +114,7 @@ export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfileDetails | null>(null);
+  const cloudHydratedRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -135,7 +136,13 @@ export default function App() {
     } catch {
       // Ignore storage quota errors
     }
-  }, [stats]);
+    if (user && authToken && cloudHydratedRef.current) {
+      void apiRequest('/user/stats', {
+        method: 'PUT',
+        body: JSON.stringify(stats),
+      }, authToken).catch(() => {});
+    }
+  }, [stats, user, authToken]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -158,6 +165,7 @@ export default function App() {
     } catch {
       // Clear local session regardless
     } finally {
+      cloudHydratedRef.current = false;
       setUser(null);
       setAuthToken(null);
     }
@@ -218,9 +226,56 @@ export default function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         onSuccess={(authedUser, token) => {
+          cloudHydratedRef.current = false;
           setUser(authedUser);
           setAuthToken(token);
-          setUserProfile(loadUserProfile(authedUser));
+          const localProfile = loadUserProfile(authedUser);
+          setUserProfile(localProfile);
+
+          void apiRequest<{
+            success: boolean;
+            profile: UserProfileDetails | null;
+            stats: WorkspaceStats;
+          }>('/user/data', {}, token)
+            .then((res) => {
+              if (res.profile) {
+                setUserProfile(res.profile);
+                try {
+                  window.localStorage.setItem(
+                    `${PROFILE_STORAGE_PREFIX}${authedUser.email.toLowerCase()}`,
+                    JSON.stringify(res.profile)
+                  );
+                } catch {
+                  // Ignore storage quota errors
+                }
+              } else {
+                void apiRequest('/user/profile', {
+                  method: 'PUT',
+                  body: JSON.stringify(localProfile),
+                }, token).catch(() => {});
+              }
+
+              if (res.stats) {
+                const hasRemoteProgress =
+                  res.stats.resumesBuilt > 0 ||
+                  res.stats.atsChecksRun > 0 ||
+                  res.stats.questionsPracticed > 0 ||
+                  res.stats.mockSessionsCompleted > 0 ||
+                  res.stats.topicsStudied.length > 0;
+                if (hasRemoteProgress) {
+                  setStats(res.stats);
+                } else {
+                  void apiRequest('/user/stats', {
+                    method: 'PUT',
+                    body: JSON.stringify(stats),
+                  }, token).catch(() => {});
+                }
+              }
+              cloudHydratedRef.current = true;
+            })
+            .catch(() => {
+              cloudHydratedRef.current = true;
+            });
         }}
       />
     );
@@ -244,6 +299,12 @@ export default function App() {
       );
     } catch {
       // Ignore storage quota errors
+    }
+    if (authToken) {
+      void apiRequest('/user/profile', {
+        method: 'PUT',
+        body: JSON.stringify(next),
+      }, authToken).catch(() => {});
     }
   };
 
