@@ -6,10 +6,13 @@ import express, { type Request, type Response } from 'express';
 import {
   issueSessionToken,
   registerAccount,
+  registerAccountAsync,
   revokeSessionToken,
   verifyAccount,
+  verifyAccountAsync,
   verifySessionToken,
-} from './server/authStore.js';
+  verifySessionTokenAsync,
+} from './server/firebaseAuthStore.js';
 import {
   analyzeFakeJobWithAI,
   correctAndStructureResumeWithAI,
@@ -48,6 +51,28 @@ import type {
 import { analyzeAtsResume } from './src/utils/atsScoring.js';
 import { buildBaselineOptimization } from './src/utils/resumeHelpers.js';
 import { computeTurnSpeechMetrics, type SpeechTurnMetrics, type VoiceInterviewType } from './src/utils/voiceMetrics.js';
+import { initializeFirebase, isFirebaseEnabled } from './server/firebase.js';
+import {
+  createMockSession,
+  getMockSession,
+  updateMockSession,
+  deleteMockSession,
+  createNewMockSession,
+  createNewMockSessionAsync,
+  getMockSessionAsync,
+  updateMockSessionAsync,
+  deleteMockSessionAsync,
+} from './server/firebaseMockStore.js';
+import {
+  getUserProfile,
+  saveUserProfile,
+  getWorkspaceStats,
+  saveWorkspaceStats,
+  getUserProfileAsync,
+  saveUserProfileAsync,
+  getWorkspaceStatsAsync,
+  saveWorkspaceStatsAsync,
+} from './server/firebaseUserDataStore.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -64,8 +89,6 @@ interface MockSession {
   completed_at?: string;
   status: 'active' | 'completed';
 }
-
-const mockSessions = new Map<string, MockSession>();
 
 function getBearerToken(req: Request): string {
   const header = req.headers.authorization ?? '';
@@ -137,7 +160,7 @@ export function createApiApp() {
   // ========================
   // AUTH ROUTES
   // ========================
-  app.post('/api/auth/register', (req: Request, res: Response) => {
+  app.post('/api/auth/register', async (req: Request, res: Response) => {
     const name = asString(req.body?.name, 120);
     const email = asString(req.body?.email, 200);
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
@@ -149,7 +172,11 @@ export function createApiApp() {
       return;
     }
 
-    const result = registerAccount(name, email, password);
+    // Use async version when Firebase is enabled for proper Firestore persistence
+    const result = isFirebaseEnabled()
+      ? await registerAccountAsync(name, email, password)
+      : registerAccount(name, email, password);
+
     if (!result.user) {
       res
         .status(result.status ?? 400)
@@ -161,7 +188,7 @@ export function createApiApp() {
     res.status(201).json({ success: true, user: result.user, token });
   });
 
-  app.post('/api/auth/login', (req: Request, res: Response) => {
+  app.post('/api/auth/login', async (req: Request, res: Response) => {
     const email = asString(req.body?.email, 200);
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
@@ -170,7 +197,11 @@ export function createApiApp() {
       return;
     }
 
-    const result = verifyAccount(email, password);
+    // Use async version when Firebase is enabled for proper Firestore persistence
+    const result = isFirebaseEnabled()
+      ? await verifyAccountAsync(email, password)
+      : verifyAccount(email, password);
+
     if (!result.user) {
       res.status(401).json({ success: false, error: result.error ?? 'Invalid credentials.' });
       return;
@@ -180,9 +211,11 @@ export function createApiApp() {
     res.json({ success: true, user: result.user, token });
   });
 
-  app.get('/api/auth/me', (req: Request, res: Response) => {
+  app.get('/api/auth/me', async (req: Request, res: Response) => {
     const token = getBearerToken(req);
-    const user = verifySessionToken(token);
+    const user = isFirebaseEnabled()
+      ? await verifySessionTokenAsync(token)
+      : verifySessionToken(token);
     if (!user) {
       res.status(401).json({ success: false, error: 'Not authenticated.' });
       return;
@@ -634,23 +667,17 @@ export function createApiApp() {
         numQuestions
       );
 
-      const sessionId = crypto.randomUUID();
-      const session: MockSession = {
-        id: sessionId,
+      // Use Firebase-enabled session creation
+      const session = createNewMockSession({
         role,
         experience_level: experienceLevel,
         domain,
         questions,
-        current_question_index: 0,
-        feedback: [],
-        created_at: new Date().toISOString(),
-        status: 'active',
-      };
-      mockSessions.set(sessionId, session);
+      });
 
       res.json({
         success: true,
-        session_id: sessionId,
+        session_id: session.id,
         total_questions: questions.length,
         current_question: questions[0] ?? null,
         current_question_index: 0,
@@ -662,7 +689,8 @@ export function createApiApp() {
 
   app.post('/api/mock-interview/:sessionId/next', async (req: Request, res: Response) => {
     const sessionId = asString(req.params.sessionId, 80);
-    const session = mockSessions.get(sessionId);
+    // Use Firebase-enabled session retrieval
+    const session = getMockSession(sessionId);
     if (!session) {
       res.status(404).json({ success: false, error: 'Mock interview session not found.' });
       return;
@@ -703,15 +731,24 @@ export function createApiApp() {
         ideal_answer: currentQuestion.ideal_answer,
         feedback,
       };
-      session.feedback.push(entry);
-      session.current_question_index += 1;
 
-      const nextIndex = session.current_question_index;
-      if (nextIndex >= session.questions.length) {
+      // Use Firebase-enabled session update
+      const updatedSession = updateMockSession(sessionId, {
+        feedback: [...session.feedback, entry],
+        current_question_index: session.current_question_index + 1,
+      });
+
+      if (!updatedSession) {
+        res.status(500).json({ success: false, error: 'Failed to update session.' });
+        return;
+      }
+
+      const nextIndex = updatedSession.current_question_index;
+      if (nextIndex >= updatedSession.questions.length) {
         res.json({
           success: true,
           completed: true,
-          total_questions: session.questions.length,
+          total_questions: updatedSession.questions.length,
           session_id: sessionId,
           previous_feedback: entry,
         });
@@ -721,9 +758,9 @@ export function createApiApp() {
       res.json({
         success: true,
         completed: false,
-        current_question: session.questions[nextIndex],
+        current_question: updatedSession.questions[nextIndex],
         current_question_index: nextIndex,
-        total_questions: session.questions.length,
+        total_questions: updatedSession.questions.length,
         previous_feedback: entry,
       });
     } catch (err) {
@@ -733,35 +770,42 @@ export function createApiApp() {
 
   app.post('/api/mock-interview/:sessionId/complete', (req: Request, res: Response) => {
     const sessionId = asString(req.params.sessionId, 80);
-    const session = mockSessions.get(sessionId);
+    const session = getMockSession(sessionId);
     if (!session) {
       res.status(404).json({ success: false, error: 'Mock interview session not found.' });
       return;
     }
 
-    session.status = 'completed';
-    session.completed_at = new Date().toISOString();
+    const completedSession = updateMockSession(sessionId, {
+      status: 'completed',
+      completed_at: new Date().toISOString(),
+    });
+
+    if (!completedSession) {
+      res.status(500).json({ success: false, error: 'Failed to complete session.' });
+      return;
+    }
 
     const avgScore =
-      session.feedback.length > 0
+      completedSession.feedback.length > 0
         ? Math.round(
-            session.feedback.reduce((sum, item) => sum + item.feedback.score, 0) /
-              session.feedback.length
+            completedSession.feedback.reduce((sum, item) => sum + item.feedback.score, 0) /
+              completedSession.feedback.length
           )
         : 0;
 
     res.json({
       success: true,
-      session_id: session.id,
-      role: session.role,
-      experience_level: session.experience_level,
-      domain: session.domain,
-      total_questions: session.questions.length,
-      responses_count: session.feedback.length,
+      session_id: completedSession.id,
+      role: completedSession.role,
+      experience_level: completedSession.experience_level,
+      domain: completedSession.domain,
+      total_questions: completedSession.questions.length,
+      responses_count: completedSession.feedback.length,
       average_score: avgScore,
-      feedback: session.feedback,
-      created_at: session.created_at,
-      completed_at: session.completed_at,
+      feedback: completedSession.feedback,
+      created_at: completedSession.created_at,
+      completed_at: completedSession.completed_at,
     });
   });
 
@@ -1044,6 +1088,9 @@ export function createApiApp() {
 }
 
 async function startServer() {
+  // Initialize Firebase at startup
+  initializeFirebase();
+
   const app = createApiApp();
   const port = Number(process.env.PORT) || 3000;
 
@@ -1065,6 +1112,11 @@ async function startServer() {
 
   app.listen(port, '0.0.0.0', () => {
     console.log(`AI Interview Prep Suite listening on http://localhost:${port}`);
+    if (isFirebaseEnabled()) {
+      console.log('[Firebase] Firestore persistence enabled');
+    } else {
+      console.log('[Firebase] Using in-memory storage (set FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY to enable Firestore)');
+    }
   });
 }
 
