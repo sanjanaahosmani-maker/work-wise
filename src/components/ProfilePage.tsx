@@ -152,7 +152,7 @@ export function ProfilePage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Profile</h1>
+          <h1 className="text-xl sm:text-2xl font-medium tracking-tight text-slate-900">Profile</h1>
           <p className="text-sm text-slate-600 mt-1">
             Manage your profile details, upload your avatar photo, and track your session progress.
           </p>
@@ -220,10 +220,10 @@ export function ProfilePage({
                   <img
                     src={draft.photoDataUrl}
                     alt={draft.name || user.name}
-                    className="h-24 w-24 rounded-full object-cover border-2 border-teal-500/40 shadow-xs"
+                    className="h-24 w-24 rounded-full object-cover border border-[#E8E8E5]"
                   />
                 ) : (
-                  <div className="h-24 w-24 rounded-full bg-[#0D9488] text-white flex items-center justify-center text-2xl font-bold shadow-xs">
+                  <div className="h-24 w-24 rounded-full bg-[#355C4D] text-white flex items-center justify-center text-2xl font-medium">
                     {initials}
                   </div>
                 )}

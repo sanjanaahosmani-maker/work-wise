@@ -18,7 +18,7 @@
   body {
     font-family: var(--font-sans);
     background-color: #fafaf8;
-    color: #222222;
+    color: #242424;
     caret-color: #355c4d;
     line-height: 1.6;
     transition: background-color 180ms ease, color 180ms ease;
@@ -41,7 +41,7 @@
 
   ::selection {
     background-color: rgba(53, 92, 77, 0.16);
-    color: #222222;
+    color: #242424;
   }
 
   html.dark ::selection {
@@ -123,7 +123,21 @@ html.dark .card-interactive:hover {
   background: rgba(13, 148, 136, 0.55);
 }
 
-/* Restrained Editorial Forest-Green Accent & Dark Mode Overrides */
+/* Harmonize legacy utility tokens to the #FAFAF8 / #242424 / #E8E8E5 / #355C4D system */
+.text-slate-900 {
+  color: #242424 !important;
+}
+
+.text-slate-600,
+.text-slate-500 {
+  color: #737373 !important;
+}
+
+.border-slate-200,
+.border-slate-200\/80 {
+  border-color: #e8e8e5 !important;
+}
+
 .bg-teal-600 {
   background-color: #355c4d !important;
 }

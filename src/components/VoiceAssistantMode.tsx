@@ -736,7 +736,7 @@ export function VoiceAssistantMode({ onSessionCompleted }: VoiceAssistantModePro
                 <div className="relative flex items-center justify-center">
                   {voice.engineState === 'listening' && !voice.isPaused && (
                     <span
-                      className="absolute h-24 w-24 rounded-full bg-teal-400/25 animate-ping"
+                      className="absolute h-24 w-24 rounded-full border border-[#355C4D]/25 bg-[#355C4D]/5"
                       aria-hidden="true"
                     />
                   )}

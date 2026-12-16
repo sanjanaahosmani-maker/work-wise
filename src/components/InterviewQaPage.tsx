@@ -240,7 +240,7 @@ export function InterviewQaPage({ onQuestionPracticed, onKnowMore }: InterviewQa
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Interview Q&amp;A</h1>
+        <h1 className="text-xl sm:text-2xl font-medium tracking-tight text-slate-900">Interview Q&amp;A</h1>
         <p className="text-sm text-slate-600 mt-1">
           Configure your question settings, answer each question in exam mode, get instant evaluation, and dive deeper into any concept.
         </p>

@@ -290,7 +290,7 @@ export function ResumeBuilderPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 no-print">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Resume Builder</h1>
+          <h1 className="text-xl sm:text-2xl font-medium tracking-tight text-slate-900">Resume Builder</h1>
           <p className="text-sm text-slate-600 mt-1">
             Enter your profile details to generate an ATS-friendly resume and role-specific optimization tips.
           </p>

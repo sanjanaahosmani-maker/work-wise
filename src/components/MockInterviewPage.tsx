@@ -209,7 +209,7 @@ export function MockInterviewPage({ onSessionCompleted }: MockInterviewPageProps
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Mock Interview</h1>
+        <h1 className="text-xl sm:text-2xl font-medium tracking-tight text-slate-900">Mock Interview</h1>
         <p className="text-sm text-slate-600 mt-1">
           Rehearse a timed multi-question interview via typed responses or the spoken Voice Assistant.
         </p>
@@ -534,7 +534,7 @@ export function MockInterviewPage({ onSessionCompleted }: MockInterviewPageProps
                   <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900">Interview Complete</h2>
+                  <h2 className="text-lg font-medium text-slate-900">Interview Complete</h2>
                   <p className="text-xs text-slate-500">
                     {summary.role} · {summary.experience_level} level
                   </p>

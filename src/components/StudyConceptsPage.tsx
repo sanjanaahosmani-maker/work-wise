@@ -157,7 +157,7 @@ export function StudyConceptsPage({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Study Concepts</h1>
+        <h1 className="text-xl sm:text-2xl font-medium tracking-tight text-slate-900">Study Concepts</h1>
         <p className="text-sm text-slate-600 mt-1">
           Follow a structured Beginner-to-Advanced roadmap for your target role and mark mastered concepts.
         </p>

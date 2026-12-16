@@ -212,7 +212,7 @@ export function AtsCheckerPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">ATS Resume Checker</h1>
+          <h1 className="text-xl sm:text-2xl font-medium tracking-tight text-slate-900">ATS Resume Checker</h1>
           <p className="text-sm text-slate-600 mt-1">
             Audit resume structure, contact completeness, and keyword alignment against a target job description.
           </p>

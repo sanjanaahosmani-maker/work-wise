@@ -114,7 +114,7 @@ export function VoiceReportDashboard({
               <Mic className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
-              <h2 className="text-lg font-bold text-slate-900">
+              <h2 className="text-lg font-medium text-slate-900">
                 Voice Assistant Evaluation Report
               </h2>
               <p className="text-xs text-slate-500">
