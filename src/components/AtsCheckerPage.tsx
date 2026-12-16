@@ -457,7 +457,7 @@ export function AtsCheckerPage({
                               cy="44"
                               r={radius}
                               fill="none"
-                              stroke="#E8E8E5"
+                              stroke="var(--border-color)"
                               strokeWidth="7"
                             />
                             <circle
@@ -465,7 +465,7 @@ export function AtsCheckerPage({
                               cy="44"
                               r={radius}
                               fill="none"
-                              stroke="#355C4D"
+                              stroke="var(--accent-ink)"
                               strokeWidth="7"
                               strokeLinecap="round"
                               strokeDasharray={circumference}
@@ -518,7 +518,7 @@ export function AtsCheckerPage({
                             <XAxis
                               type="number"
                               domain={[0, 100]}
-                              tick={{ fontSize: 11, fill: '#737373' }}
+                              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
                               axisLine={false}
                               tickLine={false}
                             />
@@ -526,7 +526,7 @@ export function AtsCheckerPage({
                               type="category"
                               dataKey="name"
                               width={94}
-                              tick={{ fontSize: 11, fill: '#242424' }}
+                              tick={{ fontSize: 11, fill: 'var(--text-primary)' }}
                               axisLine={false}
                               tickLine={false}
                             />

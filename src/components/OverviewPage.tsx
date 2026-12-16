@@ -249,13 +249,13 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
                 />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 12, fill: '#737373' }}
-                  axisLine={{ stroke: 'rgba(115, 115, 115, 0.25)' }}
+                  tick={{ fontSize: 12, fill: 'var(--text-muted)' }}
+                  axisLine={{ stroke: 'var(--border-color)' }}
                   tickLine={false}
                 />
                 <YAxis
                   allowDecimals={false}
-                  tick={{ fontSize: 12, fill: '#737373' }}
+                  tick={{ fontSize: 12, fill: 'var(--text-muted)' }}
                   axisLine={false}
                   tickLine={false}
                 />
@@ -397,13 +397,13 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
                 />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 12, fill: '#737373' }}
-                  axisLine={{ stroke: 'rgba(115, 115, 115, 0.25)' }}
+                  tick={{ fontSize: 12, fill: 'var(--text-muted)' }}
+                  axisLine={{ stroke: 'var(--border-color)' }}
                   tickLine={false}
                 />
                 <YAxis
                   domain={[0, 100]}
-                  tick={{ fontSize: 12, fill: '#737373' }}
+                  tick={{ fontSize: 12, fill: 'var(--text-muted)' }}
                   axisLine={false}
                   tickLine={false}
                 />

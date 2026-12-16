@@ -117,14 +117,14 @@ export function Sidebar({
               aria-current={isActive ? 'page' : undefined}
               className={`group relative w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#355C4D] ${
                 isActive
-                  ? 'bg-teal-50 text-[#355C4D] font-medium border border-[#D8E2DD]'
+                  ? 'bg-teal-50 text-teal-700 font-medium border border-teal-200'
                   : 'text-[#737373] font-normal hover:bg-[#FAFAF8] hover:text-[#222222]'
               }`}
             >
               <span className="flex items-center gap-3 min-w-0">
                 <Icon
                   className={`h-4 w-4 shrink-0 ${
-                    isActive ? 'text-[#355C4D]' : 'text-[#737373] group-hover:text-[#222222]'
+                    isActive ? 'text-teal-700' : 'text-[#737373] group-hover:text-[#222222]'
                   }`}
                   aria-hidden="true"
                 />
@@ -132,7 +132,7 @@ export function Sidebar({
               </span>
               {isActive && (
                 <ChevronRight
-                  className="h-3.5 w-3.5 text-[#355C4D] shrink-0"
+                  className="h-3.5 w-3.5 text-teal-700 shrink-0"
                   aria-hidden="true"
                 />
               )}
