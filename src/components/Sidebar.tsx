@@ -203,7 +203,7 @@ export function Sidebar({
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative w-64 max-w-[82vw] h-full z-10 shadow-2xl">
+          <aside className="relative w-64 max-w-[82vw] h-full z-10 shadow-lg">
             {sidebarContent}
           </aside>
         </div>

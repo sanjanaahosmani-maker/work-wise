@@ -9,16 +9,16 @@
 @layer base {
   :root {
     color-scheme: light;
-    --bg-main: #ffffff;
-    --bg-canvas: #f9fafb;
+    --bg-main: #fafaf8;
+    --bg-canvas: #fafaf8;
     --bg-card: #ffffff;
-    --bg-subtle: #f3f4f6;
+    --bg-subtle: #f3f3f0;
     --bg-input: #ffffff;
-    --text-primary: #111827;
-    --text-secondary: #4b5563;
-    --text-muted: #6b7280;
-    --border-color: #e5e7eb;
-    --border-strong: #d1d5db;
+    --text-primary: #242424;
+    --text-secondary: #525252;
+    --text-muted: #737373;
+    --border-color: #e8e8e5;
+    --border-strong: #d4d4ce;
     --accent: #355c4d;
     --accent-hover: #2a4a3e;
     --accent-tint: #f2f5f3;
