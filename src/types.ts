@@ -144,13 +144,21 @@ export interface WorkspaceStats {
 }
 
 export interface ActivityTrendPoint {
-  period: string;
+  sessionNumber: number;
+  label: string;
+  dateLabel: string;
+  fullDate: string;
+  role: string;
+  type: 'text' | 'voice';
   questionsPracticed: number;
   mockSessionsCompleted: number;
 }
 
 export interface PerformanceTrendPoint {
+  sessionNumber: number;
+  label: string;
   dateLabel: string;
+  fullDate: string;
   role: string;
   type: 'text' | 'voice';
   overallScore: number;
@@ -169,14 +177,8 @@ export interface UserAnalyticsResponse {
     latestTechnicalScore: number | null;
     scoreDelta: number | null;
   };
-  activityTrends: {
-    weekly: ActivityTrendPoint[];
-    monthly: ActivityTrendPoint[];
-  };
-  performanceTrends: {
-    weekly: PerformanceTrendPoint[];
-    monthly: PerformanceTrendPoint[];
-  };
+  activitySeries: ActivityTrendPoint[];
+  performanceSeries: PerformanceTrendPoint[];
 }
 
 export interface StudyConceptRedirectPayload {

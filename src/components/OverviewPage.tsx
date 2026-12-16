@@ -12,7 +12,13 @@ import {
   YAxis,
 } from 'recharts';
 import { apiRequest } from '../lib/api';
-import type { UserAnalyticsResponse, WorkspaceStats, WorkspaceView } from '../types';
+import type {
+  ActivityTrendPoint,
+  PerformanceTrendPoint,
+  UserAnalyticsResponse,
+  WorkspaceStats,
+  WorkspaceView,
+} from '../types';
 
 interface OverviewPageProps {
   stats: WorkspaceStats;
@@ -20,11 +26,7 @@ interface OverviewPageProps {
   onNavigate: (view: WorkspaceView) => void;
 }
 
-type TrendRange = 'weekly' | 'monthly';
-
 export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps) {
-  const [activityRange, setActivityRange] = useState<TrendRange>('weekly');
-  const [perfRange, setPerfRange] = useState<TrendRange>('weekly');
   const [analytics, setAnalytics] = useState<UserAnalyticsResponse | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState('');
@@ -44,8 +46,8 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
         if (cancelled) return;
         setAnalytics({
           summary: res.summary,
-          activityTrends: res.activityTrends,
-          performanceTrends: res.performanceTrends,
+          activitySeries: Array.isArray(res.activitySeries) ? res.activitySeries : [],
+          performanceSeries: Array.isArray(res.performanceSeries) ? res.performanceSeries : [],
         });
       })
       .catch((err) => {
@@ -63,15 +65,8 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
     };
   }, [authToken, stats.mockSessionsCompleted, stats.questionsPracticed]);
 
-  const activityData =
-    activityRange === 'weekly'
-      ? analytics?.activityTrends.weekly ?? []
-      : analytics?.activityTrends.monthly ?? [];
-
-  const perfData =
-    perfRange === 'weekly'
-      ? analytics?.performanceTrends.weekly ?? []
-      : analytics?.performanceTrends.monthly ?? [];
+  const activityData = analytics?.activitySeries ?? [];
+  const perfData = analytics?.performanceSeries ?? [];
 
   const hasCommunicationData = perfData.some((p) => p.communicationScore !== null);
   const hasTechnicalData = perfData.some((p) => p.technicalScore !== null);
@@ -114,6 +109,9 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
       targetView: 'mock-interview',
     },
   ];
+
+  const emptyStateMessage =
+    'Your performance journey starts here! Complete your first mock interview to see your practice activity and performance trends.';
 
   return (
     <div className="space-y-6">
@@ -185,7 +183,7 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
         </div>
       )}
 
-      {/* Practice Activity Trends (Actual Completed Sessions Only) */}
+      {/* Practice Activity Trends (Individual Completed Mock Interview Bars) */}
       <section
         aria-labelledby="practice-trends-heading"
         className="bg-white border border-[#E8E8E5] rounded-[10px] p-6 card-elevated"
@@ -200,41 +198,18 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
               Practice Activity Trends
             </h2>
             <p className="text-xs text-[#737373] mt-0.5">
-              Completed mock interviews and answered questions over time
+              Each completed mock interview in chronological order
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex flex-wrap items-center gap-4 text-xs text-[#737373]">
-              <span className="inline-flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-xs bg-[#355C4D] shrink-0" aria-hidden="true" />
-                Questions Answered
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-xs bg-[#9EB3AA] shrink-0" aria-hidden="true" />
-                Completed Mocks
-              </span>
-            </div>
-            <div
-              role="group"
-              aria-label="Activity timeframe"
-              className="inline-flex rounded-lg border border-[#E8E8E5] bg-[#FAFAF8] p-0.5 text-xs"
-            >
-              {(['weekly', 'monthly'] as const).map((range) => (
-                <button
-                  key={range}
-                  type="button"
-                  onClick={() => setActivityRange(range)}
-                  aria-pressed={activityRange === range}
-                  className={`px-2.5 py-1 rounded-md font-medium capitalize transition-colors ${
-                    activityRange === range
-                      ? 'bg-white text-[#242424] border border-[#E8E8E5]'
-                      : 'text-[#737373] hover:text-[#242424]'
-                  }`}
-                >
-                  {range}
-                </button>
-              ))}
-            </div>
+          <div className="flex flex-wrap items-center gap-4 text-xs text-[#737373]">
+            <span className="inline-flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-xs bg-[#355C4D] shrink-0" aria-hidden="true" />
+              Questions Answered
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-xs bg-[#9EB3AA] shrink-0" aria-hidden="true" />
+              Completed Interview
+            </span>
           </div>
         </div>
 
@@ -245,11 +220,7 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
           </div>
         ) : activityData.length === 0 ? (
           <div className="h-56 flex flex-col items-center justify-center text-center border border-dashed border-[#E8E8E5] rounded-lg px-4">
-            <p className="text-sm font-medium text-[#242424]">No completed practice activity yet</p>
-            <p className="text-xs text-[#737373] mt-1 max-w-md">
-              Finish a text or voice mock interview to see your real weekly and monthly practice
-              frequency here.
-            </p>
+            <p className="text-sm font-medium text-[#242424] max-w-md">{emptyStateMessage}</p>
             <button
               type="button"
               onClick={() => onNavigate('mock-interview')}
@@ -262,7 +233,7 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
         ) : (
           <div
             role="img"
-            aria-label="Bar chart of completed questions answered and mock sessions"
+            aria-label="Bar chart of completed mock interview activities"
             className="h-64 w-full min-w-0"
           >
             <ResponsiveContainer width="100%" height={256}>
@@ -277,7 +248,7 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
                   stroke="rgba(115, 115, 115, 0.16)"
                 />
                 <XAxis
-                  dataKey="period"
+                  dataKey="label"
                   tick={{ fontSize: 12, fill: '#737373' }}
                   axisLine={{ stroke: 'rgba(115, 115, 115, 0.25)' }}
                   tickLine={false}
@@ -290,13 +261,26 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
                 />
                 <Tooltip
                   cursor={{ fill: 'rgba(53, 92, 77, 0.06)' }}
-                  contentStyle={{
-                    backgroundColor: '#242424',
-                    color: '#FAFAF8',
-                    borderColor: '#355C4D',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    boxShadow: '0 4px 12px rgba(34, 34, 34, 0.12)',
+                  content={({ active, payload }) => {
+                    if (!active || !payload?.length) return null;
+                    const item = payload[0]?.payload as ActivityTrendPoint | undefined;
+                    if (!item) return null;
+                    return (
+                      <div className="rounded-lg border border-[#355C4D] bg-[#242424] px-3 py-2 text-xs text-[#FAFAF8] shadow-md space-y-1">
+                        <p className="font-semibold">
+                          Session #{item.sessionNumber} · {item.fullDate}
+                        </p>
+                        <p className="text-[#D8E2DD]">
+                          {item.role} ({item.type === 'voice' ? 'Voice' : 'Text'})
+                        </p>
+                        <p className="font-mono tabular-nums">
+                          Questions Answered: {item.questionsPracticed}
+                        </p>
+                        <p className="font-mono tabular-nums">
+                          Completed Interviews: {item.mockSessionsCompleted}
+                        </p>
+                      </div>
+                    );
                   }}
                 />
                 <Bar
@@ -309,7 +293,7 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
                 />
                 <Bar
                   dataKey="mockSessionsCompleted"
-                  name="Completed Mocks"
+                  name="Completed Interview"
                   fill="#9EB3AA"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={34}
@@ -321,7 +305,7 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
         )}
       </section>
 
-      {/* Performance Trend Graph (Directly Below Practice Activity Trends) */}
+      {/* Performance Trends (Smooth Line Graph Across All Completed Sessions) */}
       <section
         aria-labelledby="performance-trends-heading"
         className="bg-white border border-[#E8E8E5] rounded-[10px] p-6 card-elevated space-y-5"
@@ -336,30 +320,8 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
               Performance Trends
             </h2>
             <p className="text-xs text-[#737373] mt-0.5">
-              Actual interview score progression across completed mock sessions
+              Actual performance score progression across every completed mock interview
             </p>
-          </div>
-
-          <div
-            role="group"
-            aria-label="Performance timeframe"
-            className="inline-flex rounded-lg border border-[#E8E8E5] bg-[#FAFAF8] p-0.5 text-xs"
-          >
-            {(['weekly', 'monthly'] as const).map((range) => (
-              <button
-                key={range}
-                type="button"
-                onClick={() => setPerfRange(range)}
-                aria-pressed={perfRange === range}
-                className={`px-2.5 py-1 rounded-md font-medium capitalize transition-colors ${
-                  perfRange === range
-                    ? 'bg-white text-[#242424] border border-[#E8E8E5]'
-                    : 'text-[#737373] hover:text-[#242424]'
-                }`}
-              >
-                {range}
-              </button>
-            ))}
           </div>
         </div>
 
@@ -418,18 +380,12 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
           </div>
         ) : perfData.length === 0 ? (
           <div className="h-56 flex flex-col items-center justify-center text-center border border-dashed border-[#E8E8E5] rounded-lg px-4">
-            <p className="text-sm font-medium text-[#242424]">
-              Complete your first mock interview to see your performance trends.
-            </p>
-            <p className="text-xs text-[#737373] mt-1 max-w-md">
-              Your overall, communication, and technical scores will plot here automatically after
-              each finished session.
-            </p>
+            <p className="text-sm font-medium text-[#242424] max-w-md">{emptyStateMessage}</p>
           </div>
         ) : (
           <div
             role="img"
-            aria-label="Smooth line chart of interview performance scores over time"
+            aria-label="Smooth line chart of interview performance scores across completed sessions"
             className="h-64 w-full min-w-0"
           >
             <ResponsiveContainer width="100%" height={256}>
@@ -440,7 +396,7 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
                   stroke="rgba(115, 115, 115, 0.16)"
                 />
                 <XAxis
-                  dataKey="dateLabel"
+                  dataKey="label"
                   tick={{ fontSize: 12, fill: '#737373' }}
                   axisLine={{ stroke: 'rgba(115, 115, 115, 0.25)' }}
                   tickLine={false}
@@ -452,13 +408,34 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
                   tickLine={false}
                 />
                 <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#242424',
-                    color: '#FAFAF8',
-                    borderColor: '#355C4D',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    boxShadow: '0 4px 12px rgba(34, 34, 34, 0.12)',
+                  content={({ active, payload }) => {
+                    if (!active || !payload?.length) return null;
+                    const item = payload[0]?.payload as PerformanceTrendPoint | undefined;
+                    if (!item) return null;
+                    return (
+                      <div className="rounded-lg border border-[#355C4D] bg-[#242424] px-3 py-2 text-xs text-[#FAFAF8] shadow-md space-y-1">
+                        <p className="font-semibold">
+                          Session #{item.sessionNumber} · {item.fullDate}
+                        </p>
+                        <p className="text-[#D8E2DD]">
+                          {item.role} ({item.type === 'voice' ? 'Voice' : 'Text'})
+                        </p>
+                        <p className="font-mono tabular-nums">
+                          Overall Score: {item.overallScore}%
+                        </p>
+                        <p className="font-mono tabular-nums">
+                          Running Average: {item.averageScore}%
+                        </p>
+                        <p className="font-mono tabular-nums">
+                          Communication:{' '}
+                          {item.communicationScore !== null ? `${item.communicationScore}%` : '—'}
+                        </p>
+                        <p className="font-mono tabular-nums">
+                          Technical:{' '}
+                          {item.technicalScore !== null ? `${item.technicalScore}%` : '—'}
+                        </p>
+                      </div>
+                    );
                   }}
                 />
                 <Line
@@ -467,7 +444,7 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
                   name="Overall Score"
                   stroke="#355C4D"
                   strokeWidth={2.5}
-                  dot={{ r: 4, fill: '#355C4D' }}
+                  dot={{ r: 4, strokeWidth: 2, stroke: '#FFFFFF', fill: '#355C4D' }}
                   activeDot={{ r: 6 }}
                   isAnimationActive={false}
                 />
@@ -478,7 +455,7 @@ export function OverviewPage({ stats, authToken, onNavigate }: OverviewPageProps
                   stroke="#737373"
                   strokeWidth={1.75}
                   strokeDasharray="4 4"
-                  dot={false}
+                  dot={{ r: 3, fill: '#737373' }}
                   isAnimationActive={false}
                 />
                 {hasCommunicationData && (

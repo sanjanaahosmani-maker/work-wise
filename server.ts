@@ -388,95 +388,46 @@ export function createApiApp() {
 
     sessions.sort((a, b) => a.completedAtMs - b.completedAtMs);
 
-    const now = new Date();
-    const startOfWeek = (d: Date) => {
-      const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-      const day = copy.getDay();
-      const diff = day === 0 ? -6 : 1 - day;
-      copy.setDate(copy.getDate() + diff);
-      copy.setHours(0, 0, 0, 0);
-      return copy;
-    };
-
     const fmtShortDate = (d: Date) =>
       d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    const fmtMonth = (d: Date) =>
-      d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-    const localDayKey = (d: Date) =>
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const fmtFullDate = (d: Date) =>
+      d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
-    const weeklyActivityMap = new Map<
-      string,
-      { period: string; questionsPracticed: number; mockSessionsCompleted: number }
-    >();
-    for (let i = 6; i >= 0; i -= 1) {
-      const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-      const key = localDayKey(day);
-      weeklyActivityMap.set(key, {
-        period: i === 0 ? 'Today' : fmtShortDate(day),
-        questionsPracticed: 0,
-        mockSessionsCompleted: 0,
-      });
-    }
-
-    const monthlyActivityMap = new Map<
-      string,
-      { period: string; questionsPracticed: number; mockSessionsCompleted: number }
-    >();
-    for (let i = 5; i >= 0; i -= 1) {
-      const ms = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const key = `${ms.getFullYear()}-${String(ms.getMonth() + 1).padStart(2, '0')}`;
-      monthlyActivityMap.set(key, {
-        period: fmtMonth(ms),
-        questionsPracticed: 0,
-        mockSessionsCompleted: 0,
-      });
-    }
-
-    for (const s of sessions) {
+    const activitySeries = sessions.map((s, idx) => {
       const d = new Date(s.completedAtMs);
-      const dKey = localDayKey(d);
-      const wBucket = weeklyActivityMap.get(dKey);
-      if (wBucket) {
-        wBucket.questionsPracticed += s.questionsCount;
-        wBucket.mockSessionsCompleted += 1;
-      }
-
-      const mKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const mBucket = monthlyActivityMap.get(mKey);
-      if (mBucket) {
-        mBucket.questionsPracticed += s.questionsCount;
-        mBucket.mockSessionsCompleted += 1;
-      }
-    }
+      const sessionNumber = idx + 1;
+      const dateLabel = fmtShortDate(d);
+      return {
+        sessionNumber,
+        label: `#${sessionNumber} · ${dateLabel}`,
+        dateLabel,
+        fullDate: fmtFullDate(d),
+        role: s.role,
+        type: s.type,
+        questionsPracticed: s.questionsCount,
+        mockSessionsCompleted: 1,
+      };
+    });
 
     let runningSum = 0;
-    const allPerformancePoints = sessions.map((s, idx) => {
+    const performanceSeries = sessions.map((s, idx) => {
       runningSum += s.overallScore;
       const d = new Date(s.completedAtMs);
+      const sessionNumber = idx + 1;
+      const dateLabel = fmtShortDate(d);
       return {
-        completedAtMs: s.completedAtMs,
-        dateLabel: fmtShortDate(d),
+        sessionNumber,
+        label: `#${sessionNumber} · ${dateLabel}`,
+        dateLabel,
+        fullDate: fmtFullDate(d),
         role: s.role,
         type: s.type,
         overallScore: s.overallScore,
-        averageScore: Math.round(runningSum / (idx + 1)),
+        averageScore: Math.round(runningSum / sessionNumber),
         communicationScore: s.communicationScore,
         technicalScore: s.technicalScore,
       };
     });
-
-    const thirtyDaysAgoMs = now.getTime() - 30 * 24 * 60 * 60 * 1000;
-    const sevenDaysAgoMs = now.getTime() - 7 * 24 * 60 * 60 * 1000;
-
-    const weeklyPerf = allPerformancePoints
-      .filter((p) => p.completedAtMs >= sevenDaysAgoMs)
-      .map(({ completedAtMs: _ms, ...rest }) => rest);
-    const monthlyPerf = allPerformancePoints
-      .filter((p) => p.completedAtMs >= thirtyDaysAgoMs)
-      .map(({ completedAtMs: _ms, ...rest }) => rest);
-
-    const fallbackPerf = allPerformancePoints.map(({ completedAtMs: _ms, ...rest }) => rest);
 
     const totalCompletedMocks = sessions.length;
     const totalQuestionsAnswered = sessions.reduce((sum, s) => sum + s.questionsCount, 0);
@@ -502,14 +453,8 @@ export function createApiApp() {
         latestTechnicalScore: latestTech,
         scoreDelta: latest && previous ? latest.overallScore - previous.overallScore : null,
       },
-      activityTrends: {
-        weekly: totalCompletedMocks > 0 ? Array.from(weeklyActivityMap.values()) : [],
-        monthly: totalCompletedMocks > 0 ? Array.from(monthlyActivityMap.values()) : [],
-      },
-      performanceTrends: {
-        weekly: weeklyPerf.length > 0 ? weeklyPerf : fallbackPerf,
-        monthly: monthlyPerf.length > 0 ? monthlyPerf : fallbackPerf,
-      },
+      activitySeries,
+      performanceSeries,
     });
   });
 
