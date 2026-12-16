@@ -309,7 +309,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F5F7F8] bg-doodle-pattern text-slate-900">
+    <div className="min-h-screen flex bg-[#F5F7F8] text-slate-900">
       <Sidebar
         activeView={activeView}
         onNavigate={setActiveView}
