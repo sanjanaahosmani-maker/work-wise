@@ -106,6 +106,7 @@ export function VoiceAssistantMode({ authToken, onSessionCompleted }: VoiceAssis
         const res = await apiRequest<{
           success: boolean;
           report: VoiceSessionReport;
+          answered_questions_count?: number;
           history: VoiceSessionReport[];
         }>(`/voice-interview/${encodeURIComponent(sid)}/complete`, {
           method: 'POST',
@@ -116,7 +117,10 @@ export function VoiceAssistantMode({ authToken, onSessionCompleted }: VoiceAssis
           setHistory(res.history);
         }
         setPhase('report');
-        onSessionCompleted(res.report.overallScore, res.report.questionFeedback.length);
+        onSessionCompleted(
+          res.report.overallScore,
+          res.answered_questions_count ?? res.report.questionFeedback.length
+        );
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to generate voice session report.');
       } finally {
@@ -180,6 +184,7 @@ export function VoiceAssistantMode({ authToken, onSessionCompleted }: VoiceAssis
             skipped: Boolean(options?.skipped),
             end_early: Boolean(options?.endEarly),
             has_audio: Boolean(options?.hasAudio),
+            turn_index: turnIndex,
           }),
         });
 
@@ -210,7 +215,7 @@ export function VoiceAssistantMode({ authToken, onSessionCompleted }: VoiceAssis
         setLoading(false);
       }
     },
-    [finishAndScoreSession, voice]
+    [finishAndScoreSession, turnIndex, voice]
   );
 
   useEffect(() => {

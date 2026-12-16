@@ -237,6 +237,18 @@ export function createApiApp() {
   // ========================
   // USER PROFILE & WORKSPACE STATS ROUTES (Firestore persisted)
   // ========================
+  function countValidVoiceAnswers(turns: Array<{ userAnswer: string | null }>): number {
+    return turns.filter((t) => {
+      const ans = (t.userAnswer ?? '').trim();
+      return (
+        ans.length > 0 &&
+        ans !== '[Skipped question]' &&
+        ans !== '[No response]' &&
+        ans !== '(No spoken response recorded)'
+      );
+    }).length;
+  }
+
   async function computeLiveUserStats(
     userId: string,
     userEmail: string,
@@ -249,24 +261,16 @@ export function createApiApp() {
     ]);
 
     const completedEvaluatedMocks = completedMocks.filter((m) => m.feedback.length > 0);
-    const completedEvaluatedVoices = completedVoices.filter((v) => {
-      if (!v.report) return false;
-      const answeredCount = v.turns.filter(
-        (t) => t.userAnswer && t.userAnswer !== '[Skipped question]'
-      ).length;
-      return Math.max(answeredCount, v.report.questionFeedback?.length ?? 0) > 0;
-    });
+    const completedEvaluatedVoices = completedVoices.filter((v) => Boolean(v.report));
 
     const mockQuestionsFromText = completedEvaluatedMocks.reduce(
       (sum, m) => sum + m.feedback.length,
       0
     );
-    const mockQuestionsFromVoice = completedEvaluatedVoices.reduce((sum, v) => {
-      const answeredCount = v.turns.filter(
-        (t) => t.userAnswer && t.userAnswer !== '[Skipped question]'
-      ).length;
-      return sum + Math.max(answeredCount, v.report?.questionFeedback?.length ?? 0);
-    }, 0);
+    const mockQuestionsFromVoice = completedEvaluatedVoices.reduce(
+      (sum, v) => sum + countValidVoiceAnswers(v.turns),
+      0
+    );
 
     type CompletedScoreRecord = { ms: number; score: number };
     const scoreRecords: CompletedScoreRecord[] = [];
@@ -278,7 +282,7 @@ export function createApiApp() {
       );
       scoreRecords.push({ ms, score: avg });
     }
-    for (const v of completedEvaluatedVoices) {
+    for (const v of completedVoices) {
       if (!v.report) continue;
       const ms = Date.parse(v.completedAt || v.report.completedAt || v.createdAt);
       if (!Number.isFinite(ms)) continue;
@@ -445,11 +449,7 @@ export function createApiApp() {
       const iso = v.completedAt || v.report.completedAt || v.createdAt;
       const ms = Date.parse(iso);
       if (!Number.isFinite(ms)) continue;
-      const answeredCount = v.turns.filter(
-        (t) => t.userAnswer && t.userAnswer !== '[Skipped question]'
-      ).length;
-      const qCount = Math.max(answeredCount, v.report.questionFeedback?.length ?? 0);
-      if (qCount === 0) continue;
+      const qCount = countValidVoiceAnswers(v.turns);
 
       sessions.push({
         id: v.id,
@@ -1011,6 +1011,26 @@ export function createApiApp() {
     }
 
     const userResponse = asString(req.body?.response, 8000);
+    const requestedIndex =
+      typeof req.body?.question_index === 'number' && Number.isFinite(req.body.question_index)
+        ? Math.round(req.body.question_index)
+        : null;
+
+    if (requestedIndex !== null && requestedIndex < session.current_question_index) {
+      const existingEntry = session.feedback[requestedIndex];
+      const nextIndex = session.current_question_index;
+      const completed = nextIndex >= session.questions.length;
+      res.json({
+        success: true,
+        completed,
+        ...(completed ? { session_id: sessionId } : { current_question: session.questions[nextIndex] }),
+        current_question_index: nextIndex,
+        total_questions: session.questions.length,
+        previous_feedback: existingEntry,
+      });
+      return;
+    }
+
     const currentIndex = session.current_question_index;
     const currentQuestion = session.questions[currentIndex];
 
@@ -1232,6 +1252,33 @@ export function createApiApp() {
       return;
     }
 
+    const requestedTurnIndex =
+      typeof req.body?.turn_index === 'number' && Number.isFinite(req.body.turn_index)
+        ? Math.round(req.body.turn_index)
+        : null;
+
+    if (requestedTurnIndex !== null && requestedTurnIndex < latestTurn.turnIndex) {
+      res.json({
+        success: true,
+        completed: false,
+        interviewer_ack: 'Thank you for walking through that.',
+        current_question: latestTurn.question,
+        is_follow_up: latestTurn.isFollowUp,
+        turn_index: latestTurn.turnIndex,
+        target_questions: session.targetQuestions,
+      });
+      return;
+    }
+    if (requestedTurnIndex !== null && requestedTurnIndex === latestTurn.turnIndex && latestTurn.userAnswer !== null) {
+      res.json({
+        success: true,
+        completed: true,
+        turn_index: latestTurn.turnIndex + 1,
+        target_questions: session.targetQuestions,
+      });
+      return;
+    }
+
     const userAnswer = asString(req.body?.transcript, 8000);
     const skipped = Boolean(req.body?.skipped);
     const endEarly = Boolean(req.body?.end_early);
@@ -1332,6 +1379,7 @@ export function createApiApp() {
       res.json({
         success: true,
         report: session.report,
+        answered_questions_count: countValidVoiceAnswers(session.turns),
         history: await listCompletedVoiceReportsAsync(20, session.userId, session.userEmail),
       });
       return;
@@ -1369,6 +1417,7 @@ export function createApiApp() {
       res.json({
         success: true,
         report,
+        answered_questions_count: countValidVoiceAnswers(session.turns),
         history: await listCompletedVoiceReportsAsync(20, session.userId, session.userEmail),
       });
     } catch (err) {

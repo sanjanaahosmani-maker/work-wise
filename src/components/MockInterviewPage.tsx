@@ -135,7 +135,10 @@ export function MockInterviewPage({ authToken, onSessionCompleted }: MockIntervi
         previous_feedback?: MockFeedbackEntry;
       }>(`/mock-interview/${encodeURIComponent(sessionId)}/next`, {
         method: 'POST',
-        body: JSON.stringify({ response: answer }),
+        body: JSON.stringify({
+          response: answer,
+          question_index: currentIndex,
+        }),
       });
 
       if (nextRes.previous_feedback) {

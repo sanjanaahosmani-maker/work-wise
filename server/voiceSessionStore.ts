@@ -77,6 +77,8 @@ function getDb(): DatabaseSync {
   db.exec(`
     CREATE TABLE IF NOT EXISTS voice_sessions (
       id TEXT PRIMARY KEY,
+      user_id TEXT,
+      user_email TEXT,
       role TEXT NOT NULL,
       interview_type TEXT NOT NULL,
       difficulty TEXT NOT NULL,
@@ -102,12 +104,25 @@ function getDb(): DatabaseSync {
       FOREIGN KEY (session_id) REFERENCES voice_sessions(id) ON DELETE CASCADE
     );
   `);
+
+  try {
+    db.exec('ALTER TABLE voice_sessions ADD COLUMN user_id TEXT;');
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.exec('ALTER TABLE voice_sessions ADD COLUMN user_email TEXT;');
+  } catch {
+    // Column already exists
+  }
   dbInstance = db;
   return db;
 }
 
 export function createVoiceSession(params: {
   id: string;
+  userId?: string;
+  userEmail?: string;
   role: string;
   interviewType: VoiceInterviewType;
   difficulty: ExperienceLevel;
@@ -122,11 +137,13 @@ export function createVoiceSession(params: {
 
   db.prepare(
     `INSERT INTO voice_sessions (
-      id, role, interview_type, difficulty, target_questions,
+      id, user_id, user_email, role, interview_type, difficulty, target_questions,
       consent_granted, save_raw_audio, status, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)`
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`
   ).run(
     params.id,
+    params.userId ?? null,
+    params.userEmail ? params.userEmail.toLowerCase() : null,
     params.role,
     params.interviewType,
     params.difficulty,
@@ -149,13 +166,15 @@ export function getVoiceSession(sessionId: string): StoredVoiceSession | null {
   const db = getDb();
   const row = db
     .prepare(
-      `SELECT id, role, interview_type, difficulty, target_questions,
+      `SELECT id, user_id, user_email, role, interview_type, difficulty, target_questions,
               consent_granted, save_raw_audio, status, created_at, completed_at, report_json
        FROM voice_sessions WHERE id = ?`
     )
     .get(sessionId) as
     | {
         id: string;
+        user_id: string | null;
+        user_email: string | null;
         role: string;
         interview_type: VoiceInterviewType;
         difficulty: ExperienceLevel;
@@ -205,6 +224,8 @@ export function getVoiceSession(sessionId: string): StoredVoiceSession | null {
 
   return {
     id: row.id,
+    ...(row.user_id ? { userId: row.user_id } : {}),
+    ...(row.user_email ? { userEmail: row.user_email } : {}),
     role: row.role,
     interviewType: row.interview_type,
     difficulty: row.difficulty,
