@@ -402,21 +402,27 @@ export function createApiApp() {
       d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     const fmtMonth = (d: Date) =>
       d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    const localDayKey = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-    const weeklyActivityMap = new Map<string, { period: string; questionsPracticed: number; mockSessionsCompleted: number }>();
-    const currentWeekStart = startOfWeek(now);
-    for (let i = 5; i >= 0; i -= 1) {
-      const ws = new Date(currentWeekStart);
-      ws.setDate(ws.getDate() - i * 7);
-      const key = ws.toISOString().slice(0, 10);
+    const weeklyActivityMap = new Map<
+      string,
+      { period: string; questionsPracticed: number; mockSessionsCompleted: number }
+    >();
+    for (let i = 6; i >= 0; i -= 1) {
+      const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const key = localDayKey(day);
       weeklyActivityMap.set(key, {
-        period: i === 0 ? 'This Week' : fmtShortDate(ws),
+        period: i === 0 ? 'Today' : fmtShortDate(day),
         questionsPracticed: 0,
         mockSessionsCompleted: 0,
       });
     }
 
-    const monthlyActivityMap = new Map<string, { period: string; questionsPracticed: number; mockSessionsCompleted: number }>();
+    const monthlyActivityMap = new Map<
+      string,
+      { period: string; questionsPracticed: number; mockSessionsCompleted: number }
+    >();
     for (let i = 5; i >= 0; i -= 1) {
       const ms = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const key = `${ms.getFullYear()}-${String(ms.getMonth() + 1).padStart(2, '0')}`;
@@ -429,8 +435,8 @@ export function createApiApp() {
 
     for (const s of sessions) {
       const d = new Date(s.completedAtMs);
-      const wKey = startOfWeek(d).toISOString().slice(0, 10);
-      const wBucket = weeklyActivityMap.get(wKey);
+      const dKey = localDayKey(d);
+      const wBucket = weeklyActivityMap.get(dKey);
       if (wBucket) {
         wBucket.questionsPracticed += s.questionsCount;
         wBucket.mockSessionsCompleted += 1;

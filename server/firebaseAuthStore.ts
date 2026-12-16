@@ -12,10 +12,13 @@ interface StoredUser {
   lastLoginAt?: string;
 }
 
-const SESSION_SECRET =
-  process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16
-    ? process.env.SESSION_SECRET.trim()
-    : crypto.randomBytes(32).toString('hex');
+const SESSION_SECRET = (() => {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16) {
+    return process.env.SESSION_SECRET.trim();
+  }
+  const seed = process.env.FIREBASE_PRIVATE_KEY || process.env.GROQ_API_KEY || 'intervyou-local-dev-secret';
+  return crypto.createHash('sha256').update(seed).digest('hex');
+})();
 
 // In-memory fallback (original implementation)
 const usersByEmail = new Map<string, StoredUser>();
