@@ -6,7 +6,6 @@ import {
   Download,
   FileText,
   FileUp,
-  Linkedin,
   Loader2,
   Printer,
   RotateCcw,
@@ -53,9 +52,6 @@ export function ResumeBuilderPage({
   const [optimization, setOptimization] = useState<ResumeOptimization | null>(null);
   const [correctionsSummary, setCorrectionsSummary] = useState<string[]>([]);
   const [additionalRequirements, setAdditionalRequirements] = useState('');
-  const [importMode, setImportMode] = useState<'file' | 'linkedin'>('file');
-  const [linkedinUrl, setLinkedinUrl] = useState('');
-  const [linkedinText, setLinkedinText] = useState('');
   const [uploadedFileMeta, setUploadedFileMeta] = useState<{
     name: string;
     type: string;
@@ -104,8 +100,6 @@ export function ResumeBuilderPage({
     setOptimization(null);
     setCorrectionsSummary([]);
     setAdditionalRequirements('');
-    setLinkedinUrl('');
-    setLinkedinText('');
     setUploadedFileMeta(null);
     setError('');
   };
@@ -165,41 +159,6 @@ export function ResumeBuilderPage({
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Failed to extract and correct uploaded resume.'
-      );
-    } finally {
-      setImportingFile(false);
-    }
-  };
-
-  const handleImportLinkedIn = async () => {
-    setError('');
-    if (!linkedinUrl.trim() && !linkedinText.trim()) {
-      setError('Please enter your LinkedIn profile URL or paste your LinkedIn profile details.');
-      return;
-    }
-
-    setImportingFile(true);
-    try {
-      const res = await apiRequest<{
-        success: boolean;
-        profile: ResumeFormData;
-        resume: string;
-        corrections_summary: string[];
-      }>('/resume/from-linkedin', {
-        method: 'POST',
-        body: JSON.stringify({
-          linkedin_url: linkedinUrl.trim(),
-          linkedin_text: linkedinText.trim(),
-          target_role: form.target_role,
-          additional_requirements: additionalRequirements,
-        }),
-      });
-
-      setUploadedFileMeta(null);
-      await applyCorrectedResumeResult(res);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to create resume from LinkedIn profile.'
       );
     } finally {
       setImportingFile(false);
@@ -325,7 +284,7 @@ export function ResumeBuilderPage({
                   Import &amp; AI-Correct Resume
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Upload any resume file or import from your LinkedIn profile and AI will build a corrected, ATS-ready resume.
+                  Upload any resume file and AI will build a corrected, ATS-ready resume.
                 </p>
               </div>
               {uploadedFileMeta && (
@@ -341,47 +300,6 @@ export function ResumeBuilderPage({
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 relative">
-              <button
-                type="button"
-                onClick={() => setImportMode('file')}
-                className={`relative z-10 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 text-xs font-semibold rounded-lg transition-colors ${
-                  importMode === 'file'
-                    ? 'text-slate-900'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {importMode === 'file' && (
-                  <motion.span
-                    layoutId="importModePill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 bg-white rounded-lg shadow-xs -z-10"
-                  />
-                )}
-                <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
-                Upload File
-              </button>
-              <button
-                type="button"
-                onClick={() => setImportMode('linkedin')}
-                className={`relative z-10 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 text-xs font-semibold rounded-lg transition-colors ${
-                  importMode === 'linkedin'
-                    ? 'text-slate-900'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {importMode === 'linkedin' && (
-                  <motion.span
-                    layoutId="importModePill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 bg-white rounded-lg shadow-xs -z-10"
-                  />
-                )}
-                <Linkedin className="h-3.5 w-3.5" aria-hidden="true" />
-                LinkedIn Profile
-              </button>
             </div>
 
             <div>
@@ -401,104 +319,49 @@ export function ResumeBuilderPage({
               />
             </div>
 
-            {importMode === 'file' ? (
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={handleDrop}
-                onClick={() => !importingFile && fileInputRef.current?.click()}
-                className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition-colors ${
-                  isDragging
-                    ? 'border-teal-500 bg-teal-50/70'
-                    : 'border-slate-300 hover:border-teal-400 hover:bg-slate-50'
-                }`}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept={`${ACCEPTED_RESUME_EXTENSIONS.join(',')},text/*`}
-                  onChange={handleFileInputChange}
-                  className="hidden"
-                  aria-label="Upload existing resume file"
-                />
-                {importingFile ? (
-                  <div className="flex flex-col items-center gap-1.5 py-2 text-teal-600">
-                    <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-                    <span className="text-xs font-medium">
-                      Extracting details &amp; preparing corrected resume...
-                    </span>
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center gap-1 py-1">
-                    <FileUp className="h-5 w-5 text-teal-600" aria-hidden="true" />
-                    <p className="text-xs font-medium text-slate-700">
-                      {uploadedFileMeta
-                        ? `Loaded: ${uploadedFileMeta.name} (${uploadedFileMeta.type}) — drop another to replace`
-                        : 'Drop your resume file here, or click to browse'}
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      PDF, DOCX, TXT, MD, RTF, HTML, JSON, CSV, TeX (max 5 MB)
-                    </p>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div>
-                  <label
-                    htmlFor="rb-linkedin-url"
-                    className="block text-xs font-medium text-slate-700 mb-1"
-                  >
-                    LinkedIn Profile URL
-                  </label>
-                  <input
-                    id="rb-linkedin-url"
-                    type="url"
-                    value={linkedinUrl}
-                    onChange={(e) => setLinkedinUrl(e.target.value)}
-                    placeholder="https://www.linkedin.com/in/your-username"
-                    className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
-                  />
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+              onClick={() => !importingFile && fileInputRef.current?.click()}
+              className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition-colors ${
+                isDragging
+                  ? 'border-teal-500 bg-teal-50/70'
+                  : 'border-slate-300 hover:border-teal-400 hover:bg-slate-50'
+              }`}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={`${ACCEPTED_RESUME_EXTENSIONS.join(',')},text/*`}
+                onChange={handleFileInputChange}
+                className="hidden"
+                aria-label="Upload existing resume file"
+              />
+              {importingFile ? (
+                <div className="flex flex-col items-center gap-1.5 py-2 text-teal-600">
+                  <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                  <span className="text-xs font-medium">
+                    Extracting details &amp; preparing corrected resume...
+                  </span>
                 </div>
-                <div>
-                  <label
-                    htmlFor="rb-linkedin-text"
-                    className="block text-xs font-medium text-slate-700 mb-1"
-                  >
-                    LinkedIn Profile Details (About, Experience, Education, Skills)
-                  </label>
-                  <textarea
-                    id="rb-linkedin-text"
-                    rows={4}
-                    value={linkedinText}
-                    onChange={(e) => setLinkedinText(e.target.value)}
-                    placeholder="Paste your LinkedIn profile text here (recommended if your profile is private or login-gated). Tip: You can also export PDF from LinkedIn (More → Save to PDF) and upload it in Upload File."
-                    className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
-                  />
+              ) : (
+                <div className="flex flex-col items-center gap-1 py-1">
+                  <FileUp className="h-5 w-5 text-teal-600" aria-hidden="true" />
+                  <p className="text-xs font-medium text-slate-700">
+                    {uploadedFileMeta
+                      ? `Loaded: ${uploadedFileMeta.name} (${uploadedFileMeta.type}) — drop another to replace`
+                      : 'Drop your resume file here, or click to browse'}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    PDF, DOCX, TXT, MD, RTF, HTML, JSON, CSV, TeX (max 5 MB)
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={importingFile || loading}
-                  onClick={handleImportLinkedIn}
-                  className="w-full inline-flex items-center justify-center gap-2 py-2 px-4 text-xs font-semibold text-white bg-[#0B192C] hover:bg-[#132642] disabled:opacity-60 rounded-lg transition-colors"
-                >
-                  {importingFile ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                      Building Resume from LinkedIn...
-                    </>
-                  ) : (
-                    <>
-                      <Linkedin className="h-3.5 w-3.5" aria-hidden="true" />
-                      Create Resume from LinkedIn
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           <form

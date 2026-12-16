@@ -258,15 +258,9 @@ test('extractResumeTextFromBase64 extracts text from real PDF, DOCX, HTML, RTF, 
 
 import { buildPracticeTrendSeries } from './practiceTrends';
 
-test('buildPracticeTrendSeries generates weekly mock trend series incorporating live stats', () => {
-  const baseline = buildPracticeTrendSeries(0, 0);
-  assert.equal(baseline.length, 6);
-  assert.equal(baseline[0]?.period, 'Week 1');
-  assert.equal(baseline[5]?.period, 'This Week');
-
-  const updated = buildPracticeTrendSeries(5, 2);
-  assert.equal(updated[5]?.questionsPracticed, (baseline[5]?.questionsPracticed ?? 0) + 5);
-  assert.equal(updated[5]?.mockSessionsCompleted, (baseline[5]?.mockSessionsCompleted ?? 0) + 2);
+test('buildPracticeTrendSeries returns empty array without fabricated baseline data', () => {
+  const series = buildPracticeTrendSeries();
+  assert.equal(series.length, 0);
 });
 
 import crypto from 'node:crypto';

@@ -4,6 +4,7 @@ import type { ExperienceLevel, InterviewQuestion, MockFeedbackEntry } from '../s
 
 export interface MockSession {
   id: string;
+  userEmail?: string;
   role: string;
   experience_level: ExperienceLevel;
   domain: string;
@@ -192,6 +193,7 @@ export function createNewMockSession(params: {
 }
 
 export async function createNewMockSessionAsync(params: {
+  userEmail?: string;
   role: string;
   experience_level: ExperienceLevel;
   domain: string;
@@ -200,6 +202,7 @@ export async function createNewMockSessionAsync(params: {
   const sessionId = crypto.randomUUID();
   const session: MockSession = {
     id: sessionId,
+    ...(params.userEmail ? { userEmail: params.userEmail.toLowerCase() } : {}),
     role: params.role,
     experience_level: params.experience_level,
     domain: params.domain,
@@ -212,4 +215,38 @@ export async function createNewMockSessionAsync(params: {
 
   await createMockSessionAsync(session);
   return session;
+}
+
+export async function listCompletedMockSessionsAsync(userEmail?: string): Promise<MockSession[]> {
+  const targetEmail = userEmail?.trim().toLowerCase();
+  const byId = new Map<string, MockSession>();
+
+  for (const s of mockSessions.values()) {
+    if (s.status === 'completed') {
+      byId.set(s.id, s);
+    }
+  }
+
+  if (isFirebaseEnabled()) {
+    const db = getFirestoreInstance();
+    if (db) {
+      try {
+        const snap = await db
+          .collection(COLLECTIONS.MOCK_SESSIONS)
+          .where('status', '==', 'completed')
+          .get();
+        snap.forEach((doc) => {
+          const data = { id: doc.id, ...doc.data() } as MockSession;
+          byId.set(data.id, data);
+        });
+      } catch (err) {
+        console.error('[FirebaseMockStore] Failed to list completed mock sessions:', err);
+      }
+    }
+  }
+
+  return Array.from(byId.values()).filter((s) => {
+    if (!targetEmail) return true;
+    return !s.userEmail || s.userEmail === targetEmail;
+  });
 }

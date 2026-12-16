@@ -143,6 +143,42 @@ export interface WorkspaceStats {
   lastMockScore: number | null;
 }
 
+export interface ActivityTrendPoint {
+  period: string;
+  questionsPracticed: number;
+  mockSessionsCompleted: number;
+}
+
+export interface PerformanceTrendPoint {
+  dateLabel: string;
+  role: string;
+  type: 'text' | 'voice';
+  overallScore: number;
+  averageScore: number;
+  communicationScore: number | null;
+  technicalScore: number | null;
+}
+
+export interface UserAnalyticsResponse {
+  summary: {
+    totalCompletedMocks: number;
+    totalQuestionsAnswered: number;
+    averageMockScore: number | null;
+    latestScore: number | null;
+    latestCommunicationScore: number | null;
+    latestTechnicalScore: number | null;
+    scoreDelta: number | null;
+  };
+  activityTrends: {
+    weekly: ActivityTrendPoint[];
+    monthly: ActivityTrendPoint[];
+  };
+  performanceTrends: {
+    weekly: PerformanceTrendPoint[];
+    monthly: PerformanceTrendPoint[];
+  };
+}
+
 export interface StudyConceptRedirectPayload {
   role: string;
   question: string;

@@ -27,6 +27,7 @@ import {
 import { VoiceReportDashboard } from './VoiceReportDashboard';
 
 interface VoiceAssistantModeProps {
+  authToken?: string | null;
   onSessionCompleted: (averageScore: number, questionsAnswered: number) => void;
 }
 
@@ -38,7 +39,7 @@ const INTERVIEW_TYPES: Array<{ value: VoiceInterviewType; label: string; hint: s
   { value: 'hr', label: 'HR Screening', hint: 'Background, motivation & culture fit' },
 ];
 
-export function VoiceAssistantMode({ onSessionCompleted }: VoiceAssistantModeProps) {
+export function VoiceAssistantMode({ authToken, onSessionCompleted }: VoiceAssistantModeProps) {
   // Configuration
   const [role, setRole] = useState('Frontend Developer');
   const [interviewType, setInterviewType] = useState<VoiceInterviewType>('technical');
@@ -253,7 +254,7 @@ export function VoiceAssistantMode({ onSessionCompleted }: VoiceAssistantModePro
           consent_granted: true,
           save_raw_audio: saveRawAudio,
         }),
-      });
+      }, authToken);
 
       setSessionId(res.session_id);
       sessionIdRef.current = res.session_id;

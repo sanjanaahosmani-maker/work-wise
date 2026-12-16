@@ -389,7 +389,7 @@ export default function App() {
                 transition={{ duration: 0.16, ease: 'easeOut' }}
               >
                 {activeView === 'overview' && (
-                  <OverviewPage stats={stats} onNavigate={setActiveView} />
+                  <OverviewPage stats={stats} authToken={authToken} onNavigate={setActiveView} />
                 )}
                 {activeView === 'resume-builder' && (
                   <ResumeBuilderPage
@@ -421,7 +421,7 @@ export default function App() {
                   />
                 )}
                 {activeView === 'mock-interview' && (
-                  <MockInterviewPage onSessionCompleted={handleMockCompleted} />
+                  <MockInterviewPage authToken={authToken} onSessionCompleted={handleMockCompleted} />
                 )}
                 {activeView === 'fake-job-detection' && <FakeJobDetectionPage />}
                 {activeView === 'profile' && (

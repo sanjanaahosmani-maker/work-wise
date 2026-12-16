@@ -25,6 +25,7 @@ export interface StoredVoiceTurn {
 
 export interface StoredVoiceSession {
   id: string;
+  userEmail?: string;
   role: string;
   interviewType: VoiceInterviewType;
   difficulty: ExperienceLevel;
@@ -307,6 +308,7 @@ async function saveVoiceSessionToFirestore(session: StoredVoiceSession): Promise
 
 export async function createVoiceSessionAsync(params: {
   id: string;
+  userEmail?: string;
   role: string;
   interviewType: VoiceInterviewType;
   difficulty: ExperienceLevel;
@@ -317,10 +319,13 @@ export async function createVoiceSessionAsync(params: {
   firstIdealAnswer: string;
 }): Promise<StoredVoiceSession> {
   const session = createVoiceSession(params);
+  const enriched = params.userEmail
+    ? { ...session, userEmail: params.userEmail.toLowerCase() }
+    : session;
   if (isFirebaseEnabled()) {
-    await saveVoiceSessionToFirestore(session);
+    await saveVoiceSessionToFirestore(enriched);
   }
-  return session;
+  return enriched;
 }
 
 export async function getVoiceSessionAsync(
@@ -437,4 +442,45 @@ export async function listCompletedVoiceReportsAsync(
     console.error('[VoiceSessionStore] Failed to list reports from Firestore:', err);
     return listCompletedVoiceReports(limit);
   }
+}
+
+export async function listCompletedVoiceSessionsAsync(
+  userEmail?: string
+): Promise<StoredVoiceSession[]> {
+  const targetEmail = userEmail?.trim().toLowerCase();
+  const byId = new Map<string, StoredVoiceSession>();
+
+  const dbLocal = getDb();
+  const localIds = dbLocal
+    .prepare(`SELECT id FROM voice_sessions WHERE status = 'completed' AND report_json IS NOT NULL`)
+    .all() as Array<{ id: string }>;
+  for (const row of localIds) {
+    const s = getVoiceSession(row.id);
+    if (s && s.report) byId.set(s.id, s);
+  }
+
+  if (isFirebaseEnabled()) {
+    const db = getFirestoreInstance();
+    if (db) {
+      try {
+        const snap = await db
+          .collection(COLLECTIONS.VOICE_SESSIONS)
+          .where('status', '==', 'completed')
+          .get();
+        snap.forEach((doc) => {
+          const data = doc.data() as StoredVoiceSession;
+          if (data.report) {
+            byId.set(data.id, data);
+          }
+        });
+      } catch (err) {
+        console.error('[VoiceSessionStore] Failed to list completed sessions from Firestore:', err);
+      }
+    }
+  }
+
+  return Array.from(byId.values()).filter((s) => {
+    if (!targetEmail) return true;
+    return !s.userEmail || s.userEmail === targetEmail;
+  });
 }

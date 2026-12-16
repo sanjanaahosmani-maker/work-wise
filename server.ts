@@ -38,6 +38,7 @@ import {
   createVoiceSessionAsync,
   getVoiceSessionAsync,
   listCompletedVoiceReportsAsync,
+  listCompletedVoiceSessionsAsync,
   recordVoiceAnswerTurnAsync,
 } from './server/voiceSessionStore.js';
 import { AVAILABLE_ROLES } from './src/data/catalog.js';
@@ -60,6 +61,7 @@ import {
   createNewMockSession,
   createNewMockSessionAsync,
   getMockSessionAsync,
+  listCompletedMockSessionsAsync,
   updateMockSessionAsync,
   deleteMockSessionAsync,
 } from './server/firebaseMockStore.js';
@@ -308,6 +310,201 @@ export function createApiApp() {
 
     await saveWorkspaceStatsAsync(user.email, stats);
     res.json({ success: true, stats });
+  });
+
+  app.get('/api/user/analytics', async (req: Request, res: Response) => {
+    const token = getBearerToken(req);
+    const user = isFirebaseEnabled()
+      ? await verifySessionTokenAsync(token)
+      : verifySessionToken(token);
+    if (!user) {
+      res.status(401).json({ success: false, error: 'Not authenticated.' });
+      return;
+    }
+
+    const [completedMocks, completedVoices] = await Promise.all([
+      listCompletedMockSessionsAsync(user.email),
+      listCompletedVoiceSessionsAsync(user.email),
+    ]);
+
+    type NormalizedSession = {
+      id: string;
+      type: 'text' | 'voice';
+      role: string;
+      completedAtMs: number;
+      completedAtIso: string;
+      questionsCount: number;
+      overallScore: number;
+      communicationScore: number | null;
+      technicalScore: number | null;
+    };
+
+    const sessions: NormalizedSession[] = [];
+
+    for (const m of completedMocks) {
+      if (m.feedback.length === 0) continue;
+      const iso = m.completed_at || m.created_at;
+      const ms = Date.parse(iso);
+      if (!Number.isFinite(ms)) continue;
+      const avg = Math.round(
+        m.feedback.reduce((sum, item) => sum + item.feedback.score, 0) / m.feedback.length
+      );
+      sessions.push({
+        id: m.id,
+        type: 'text',
+        role: m.role,
+        completedAtMs: ms,
+        completedAtIso: iso,
+        questionsCount: m.feedback.length,
+        overallScore: avg,
+        communicationScore: null,
+        technicalScore: avg,
+      });
+    }
+
+    for (const v of completedVoices) {
+      if (!v.report) continue;
+      const iso = v.completedAt || v.report.completedAt || v.createdAt;
+      const ms = Date.parse(iso);
+      if (!Number.isFinite(ms)) continue;
+      const answeredCount = v.turns.filter(
+        (t) => t.userAnswer && t.userAnswer !== '[Skipped question]'
+      ).length;
+      const qCount = Math.max(answeredCount, v.report.questionFeedback?.length ?? 0);
+      if (qCount === 0) continue;
+
+      sessions.push({
+        id: v.id,
+        type: 'voice',
+        role: v.role,
+        completedAtMs: ms,
+        completedAtIso: iso,
+        questionsCount: qCount,
+        overallScore: v.report.overallScore,
+        communicationScore: v.report.communicationSkills?.score ?? null,
+        technicalScore: v.report.answeringAbility?.score ?? null,
+      });
+    }
+
+    sessions.sort((a, b) => a.completedAtMs - b.completedAtMs);
+
+    const now = new Date();
+    const startOfWeek = (d: Date) => {
+      const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      const day = copy.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      copy.setDate(copy.getDate() + diff);
+      copy.setHours(0, 0, 0, 0);
+      return copy;
+    };
+
+    const fmtShortDate = (d: Date) =>
+      d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const fmtMonth = (d: Date) =>
+      d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+    const weeklyActivityMap = new Map<string, { period: string; questionsPracticed: number; mockSessionsCompleted: number }>();
+    const currentWeekStart = startOfWeek(now);
+    for (let i = 5; i >= 0; i -= 1) {
+      const ws = new Date(currentWeekStart);
+      ws.setDate(ws.getDate() - i * 7);
+      const key = ws.toISOString().slice(0, 10);
+      weeklyActivityMap.set(key, {
+        period: i === 0 ? 'This Week' : fmtShortDate(ws),
+        questionsPracticed: 0,
+        mockSessionsCompleted: 0,
+      });
+    }
+
+    const monthlyActivityMap = new Map<string, { period: string; questionsPracticed: number; mockSessionsCompleted: number }>();
+    for (let i = 5; i >= 0; i -= 1) {
+      const ms = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${ms.getFullYear()}-${String(ms.getMonth() + 1).padStart(2, '0')}`;
+      monthlyActivityMap.set(key, {
+        period: fmtMonth(ms),
+        questionsPracticed: 0,
+        mockSessionsCompleted: 0,
+      });
+    }
+
+    for (const s of sessions) {
+      const d = new Date(s.completedAtMs);
+      const wKey = startOfWeek(d).toISOString().slice(0, 10);
+      const wBucket = weeklyActivityMap.get(wKey);
+      if (wBucket) {
+        wBucket.questionsPracticed += s.questionsCount;
+        wBucket.mockSessionsCompleted += 1;
+      }
+
+      const mKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const mBucket = monthlyActivityMap.get(mKey);
+      if (mBucket) {
+        mBucket.questionsPracticed += s.questionsCount;
+        mBucket.mockSessionsCompleted += 1;
+      }
+    }
+
+    let runningSum = 0;
+    const allPerformancePoints = sessions.map((s, idx) => {
+      runningSum += s.overallScore;
+      const d = new Date(s.completedAtMs);
+      return {
+        completedAtMs: s.completedAtMs,
+        dateLabel: fmtShortDate(d),
+        role: s.role,
+        type: s.type,
+        overallScore: s.overallScore,
+        averageScore: Math.round(runningSum / (idx + 1)),
+        communicationScore: s.communicationScore,
+        technicalScore: s.technicalScore,
+      };
+    });
+
+    const thirtyDaysAgoMs = now.getTime() - 30 * 24 * 60 * 60 * 1000;
+    const sevenDaysAgoMs = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+
+    const weeklyPerf = allPerformancePoints
+      .filter((p) => p.completedAtMs >= sevenDaysAgoMs)
+      .map(({ completedAtMs: _ms, ...rest }) => rest);
+    const monthlyPerf = allPerformancePoints
+      .filter((p) => p.completedAtMs >= thirtyDaysAgoMs)
+      .map(({ completedAtMs: _ms, ...rest }) => rest);
+
+    const fallbackPerf = allPerformancePoints.map(({ completedAtMs: _ms, ...rest }) => rest);
+
+    const totalCompletedMocks = sessions.length;
+    const totalQuestionsAnswered = sessions.reduce((sum, s) => sum + s.questionsCount, 0);
+    const averageMockScore =
+      totalCompletedMocks > 0
+        ? Math.round(sessions.reduce((sum, s) => sum + s.overallScore, 0) / totalCompletedMocks)
+        : null;
+    const latest = sessions.length > 0 ? sessions[sessions.length - 1] : null;
+    const previous = sessions.length > 1 ? sessions[sessions.length - 2] : null;
+    const latestComm =
+      [...sessions].reverse().find((s) => s.communicationScore !== null)?.communicationScore ?? null;
+    const latestTech =
+      [...sessions].reverse().find((s) => s.technicalScore !== null)?.technicalScore ?? null;
+
+    res.json({
+      success: true,
+      summary: {
+        totalCompletedMocks,
+        totalQuestionsAnswered,
+        averageMockScore,
+        latestScore: latest?.overallScore ?? null,
+        latestCommunicationScore: latestComm,
+        latestTechnicalScore: latestTech,
+        scoreDelta: latest && previous ? latest.overallScore - previous.overallScore : null,
+      },
+      activityTrends: {
+        weekly: totalCompletedMocks > 0 ? Array.from(weeklyActivityMap.values()) : [],
+        monthly: totalCompletedMocks > 0 ? Array.from(monthlyActivityMap.values()) : [],
+      },
+      performanceTrends: {
+        weekly: weeklyPerf.length > 0 ? weeklyPerf : fallbackPerf,
+        monthly: monthlyPerf.length > 0 ? monthlyPerf : fallbackPerf,
+      },
+    });
   });
 
   // ========================
@@ -739,6 +936,13 @@ export function createApiApp() {
     }
 
     try {
+      const token = getBearerToken(req);
+      const authedUser = token
+        ? isFirebaseEnabled()
+          ? await verifySessionTokenAsync(token)
+          : verifySessionToken(token)
+        : null;
+
       const questions = await generateInterviewQuestionsWithAI(
         role,
         experienceLevel,
@@ -748,6 +952,7 @@ export function createApiApp() {
 
       // Use Firebase-enabled session creation
       const session = await createNewMockSessionAsync({
+        userEmail: authedUser?.email,
         role,
         experience_level: experienceLevel,
         domain,
@@ -940,10 +1145,18 @@ export function createApiApp() {
     }
 
     try {
+      const token = getBearerToken(req);
+      const authedUser = token
+        ? isFirebaseEnabled()
+          ? await verifySessionTokenAsync(token)
+          : verifySessionToken(token)
+        : null;
+
       const opening = await generateVoiceOpeningWithAI(role, interviewType, difficulty);
       const sessionId = crypto.randomUUID();
       await createVoiceSessionAsync({
         id: sessionId,
+        userEmail: authedUser?.email,
         role,
         interviewType,
         difficulty,

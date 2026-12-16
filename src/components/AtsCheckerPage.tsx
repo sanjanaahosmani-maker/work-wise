@@ -9,6 +9,15 @@ import {
   XCircle,
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { SAMPLE_ATS_RESUME, SAMPLE_JOB_DESCRIPTION } from '../data/catalog';
 import { apiRequest } from '../lib/api';
 import type { AtsAnalysisResult, AtsDeepReview } from '../types';
@@ -399,35 +408,186 @@ export function AtsCheckerPage({
               aria-label="ATS analysis results"
               className="bg-white border border-slate-200 rounded-xl card-elevated p-6 space-y-6"
             >
-              <div className="flex items-baseline justify-between pb-5 border-b border-slate-200">
-                <div>
-                  <p className="text-xs font-medium text-slate-500">Overall ATS Score</p>
-                  <p className={`mt-1 text-4xl font-bold font-mono tabular-nums ${scoreColorClass}`}>
-                    {result.score}
-                    <span className="text-lg font-normal text-slate-400">/100</span>
-                  </p>
-                </div>
-                <p className={`text-xs font-semibold ${scoreColorClass}`}>{scoreLabel}</p>
-              </div>
+              {/* Circular Overall Score Gauge + Summary */}
+              {(() => {
+                const clampedScore = Math.max(0, Math.min(100, result.score));
+                const radius = 36;
+                const circumference = 2 * Math.PI * radius;
+                const strokeDashoffset = circumference - (clampedScore / 100) * circumference;
 
-              {result.keyword_match !== null && (
-                <div>
-                  <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="font-medium text-slate-700">Job Description Keyword Match</span>
-                    <span className="font-mono tabular-nums font-semibold text-slate-900">
-                      {result.keyword_match}%
-                    </span>
+                const sectionChecks = [
+                  result.section_checks.experience,
+                  result.section_checks.education,
+                  result.section_checks.skills,
+                  result.section_checks.projects,
+                ];
+                const sectionCompleteness = Math.round(
+                  (sectionChecks.filter(Boolean).length / sectionChecks.length) * 100
+                );
+                const contactChecks = [result.section_checks.email, result.section_checks.phone];
+                const contactReadiness = Math.round(
+                  (contactChecks.filter(Boolean).length / contactChecks.length) * 100
+                );
+
+                const categoryBars: Array<{ name: string; score: number }> = [
+                  { name: 'Overall ATS', score: clampedScore },
+                  ...(result.keyword_match !== null
+                    ? [{ name: 'Keyword Match', score: result.keyword_match }]
+                    : []),
+                  { name: 'Sections', score: sectionCompleteness },
+                  { name: 'Contact Info', score: contactReadiness },
+                ];
+
+                const strengths = categoryBars.filter((c) => c.score >= 75);
+                const improvements = categoryBars.filter((c) => c.score < 75);
+
+                return (
+                  <div className="space-y-5 pb-5 border-b border-[#E8E8E5]">
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-4">
+                        <div className="relative h-22 w-22 shrink-0 flex items-center justify-center">
+                          <svg
+                            className="h-22 w-22 -rotate-90"
+                            viewBox="0 0 88 88"
+                            role="img"
+                            aria-label={`Overall ATS compatibility score ${clampedScore} out of 100`}
+                          >
+                            <circle
+                              cx="44"
+                              cy="44"
+                              r={radius}
+                              fill="none"
+                              stroke="#E8E8E5"
+                              strokeWidth="7"
+                            />
+                            <circle
+                              cx="44"
+                              cy="44"
+                              r={radius}
+                              fill="none"
+                              stroke="#355C4D"
+                              strokeWidth="7"
+                              strokeLinecap="round"
+                              strokeDasharray={circumference}
+                              strokeDashoffset={strokeDashoffset}
+                              style={{ transition: 'stroke-dashoffset 450ms ease' }}
+                            />
+                          </svg>
+                          <span className="absolute text-base font-semibold font-mono tabular-nums text-[#242424]">
+                            {clampedScore}%
+                          </span>
+                        </div>
+                        <div>
+                          <p className="text-xs font-medium text-[#737373]">
+                            Overall ATS Compatibility
+                          </p>
+                          <p className={`mt-0.5 text-lg font-semibold ${scoreColorClass}`}>
+                            {scoreLabel}
+                          </p>
+                          <p className="text-xs text-[#737373] mt-0.5">
+                            {result.keyword_match !== null
+                              ? `${result.matched_keywords.length} matched · ${result.missing_keywords.length} missing keywords`
+                              : 'Add a job description to measure keyword match'}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Horizontal Category Score Bar Chart */}
+                    <div>
+                      <p className="text-xs font-medium text-[#737373] mb-2">
+                        Category Breakdown
+                      </p>
+                      <div
+                        role="img"
+                        aria-label="Horizontal bar chart of ATS category scores"
+                        className="w-full min-w-0"
+                        style={{ height: `${categoryBars.length * 40 + 16}px` }}
+                      >
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart
+                            data={categoryBars}
+                            layout="vertical"
+                            margin={{ top: 4, right: 24, left: 8, bottom: 4 }}
+                          >
+                            <CartesianGrid
+                              strokeDasharray="3 3"
+                              horizontal={false}
+                              stroke="rgba(115, 115, 115, 0.16)"
+                            />
+                            <XAxis
+                              type="number"
+                              domain={[0, 100]}
+                              tick={{ fontSize: 11, fill: '#737373' }}
+                              axisLine={false}
+                              tickLine={false}
+                            />
+                            <YAxis
+                              type="category"
+                              dataKey="name"
+                              width={94}
+                              tick={{ fontSize: 11, fill: '#242424' }}
+                              axisLine={false}
+                              tickLine={false}
+                            />
+                            <Tooltip
+                              formatter={(value) => [`${value ?? 0}%`, 'Score']}
+                              contentStyle={{
+                                backgroundColor: '#242424',
+                                color: '#FAFAF8',
+                                borderColor: '#355C4D',
+                                borderRadius: '8px',
+                                fontSize: '12px',
+                              }}
+                            />
+                            <Bar
+                              dataKey="score"
+                              fill="#355C4D"
+                              radius={[0, 4, 4, 0]}
+                              barSize={16}
+                              isAnimationActive={false}
+                            />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+
+                    {/* Strengths vs Areas to Improve */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div className="rounded-lg border border-[#E8E8E5] bg-[#FAFAF8] p-3">
+                        <p className="font-semibold text-[#355C4D] mb-1">Strengths</p>
+                        {strengths.length > 0 ? (
+                          <ul className="space-y-1 text-[#242424]">
+                            {strengths.map((s) => (
+                              <li key={s.name} className="flex justify-between">
+                                <span>{s.name}</span>
+                                <span className="font-mono tabular-nums">{s.score}%</span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-[#737373]">No category above 75% yet.</p>
+                        )}
+                      </div>
+                      <div className="rounded-lg border border-[#E8E8E5] bg-[#FAFAF8] p-3">
+                        <p className="font-semibold text-amber-700 mb-1">Needs Improvement</p>
+                        {improvements.length > 0 ? (
+                          <ul className="space-y-1 text-[#242424]">
+                            {improvements.map((s) => (
+                              <li key={s.name} className="flex justify-between">
+                                <span>{s.name}</span>
+                                <span className="font-mono tabular-nums">{s.score}%</span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-[#737373]">All measured categories are ≥ 75%.</p>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${result.keyword_match}%` }}
-                      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                      className="h-full bg-teal-600 rounded-full"
-                    />
-                  </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Structural Checklist */}
               <div>

@@ -23,13 +23,14 @@ import { formatDurationSeconds } from '../utils/resumeHelpers';
 import { VoiceAssistantMode } from './VoiceAssistantMode';
 
 interface MockInterviewPageProps {
+  authToken?: string | null;
   onSessionCompleted: (averageScore: number, questionsAnswered: number) => void;
 }
 
 type MockMode = 'text' | 'voice';
 type MockPhase = 'setup' | 'active' | 'results';
 
-export function MockInterviewPage({ onSessionCompleted }: MockInterviewPageProps) {
+export function MockInterviewPage({ authToken, onSessionCompleted }: MockInterviewPageProps) {
   const [mode, setMode] = useState<MockMode>('text');
   // Setup state
   const [role, setRole] = useState('Frontend Developer');
@@ -96,7 +97,7 @@ export function MockInterviewPage({ onSessionCompleted }: MockInterviewPageProps
           domain: domain.trim() || role,
           num_questions: requestedCount,
         }),
-      });
+      }, authToken);
 
       setSessionId(res.session_id);
       setTotalQuestions(res.total_questions);
@@ -285,7 +286,7 @@ export function MockInterviewPage({ onSessionCompleted }: MockInterviewPageProps
       </div>
 
       {mode === 'voice' ? (
-        <VoiceAssistantMode onSessionCompleted={onSessionCompleted} />
+        <VoiceAssistantMode authToken={authToken} onSessionCompleted={onSessionCompleted} />
       ) : (
         <>
           {/* PHASE 1: SETUP */}
