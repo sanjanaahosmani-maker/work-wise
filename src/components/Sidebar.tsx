@@ -11,7 +11,6 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { motion } from 'motion/react';
 import type { AuthUser, WorkspaceView } from '../types';
 
 interface SidebarProps {
@@ -72,26 +71,22 @@ export function Sidebar({
       .join('') || 'U';
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#0B192C] text-slate-100 border-r border-[#172B47]">
+    <div className="flex h-full flex-col bg-white text-[#222222] border-r border-[#E7E7E4]">
       {/* Brand Header */}
-      <div className="flex items-center justify-between px-5 h-16 border-b border-[#172B47] shrink-0">
+      <div className="flex items-center justify-between px-5 h-16 border-b border-[#E7E7E4] shrink-0">
         <button
           type="button"
           onClick={() => handleSelect('overview')}
-          className="group flex items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-teal-400 rounded-lg py-1"
+          className="group flex items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-[#355C4D] rounded-lg py-1"
         >
-          <motion.span
-            whileHover={{ scale: 1.06, rotate: -4 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 20 }}
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0D9488] text-white shadow-sm"
-          >
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#355C4D] text-white">
             <Briefcase className="h-4 w-4" aria-hidden="true" />
-          </motion.span>
+          </span>
           <span className="leading-tight">
-            <span className="block text-[15px] font-bold tracking-tight text-white">
+            <span className="block text-[15px] font-semibold tracking-tight text-[#222222]">
               IntervYou
             </span>
-            <span className="block text-[11px] font-medium text-teal-300/80">
+            <span className="block text-[11px] font-normal text-[#737373]">
               Interview Prep
             </span>
           </span>
@@ -100,7 +95,7 @@ export function Sidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="Close navigation menu"
-          className="lg:hidden p-1.5 rounded-md text-slate-400 hover:bg-[#152842] hover:text-white"
+          className="lg:hidden p-1.5 rounded-md text-[#737373] hover:bg-[#FAFAF8] hover:text-[#222222]"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -108,7 +103,7 @@ export function Sidebar({
 
       {/* Primary Workspace Navigation */}
       <nav aria-label="Workspace navigation" className="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
-        <p className="px-3 pb-2 text-xs font-medium text-slate-400">
+        <p className="px-3 pb-2 text-xs font-medium text-[#737373]">
           Modules
         </p>
         {NAV_ITEMS.map((item) => {
@@ -120,23 +115,16 @@ export function Sidebar({
               type="button"
               onClick={() => handleSelect(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`group relative w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-teal-400 ${
+              className={`group relative w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#355C4D] ${
                 isActive
-                  ? 'text-white'
-                  : 'text-slate-300 hover:bg-[#13253E] hover:text-white'
+                  ? 'bg-teal-50 text-[#355C4D] font-medium border border-[#D8E2DD]'
+                  : 'text-[#737373] font-normal hover:bg-[#FAFAF8] hover:text-[#222222]'
               }`}
             >
-              {isActive && (
-                <motion.span
-                  layoutId="sidebarActiveNav"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 rounded-xl bg-[#0D9488]/20 border border-[#14B8A6]/40 -z-0"
-                />
-              )}
-              <span className="relative z-10 flex items-center gap-3 min-w-0">
+              <span className="flex items-center gap-3 min-w-0">
                 <Icon
-                  className={`h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-110 ${
-                    isActive ? 'text-teal-300' : 'text-slate-400 group-hover:text-teal-300'
+                  className={`h-4 w-4 shrink-0 ${
+                    isActive ? 'text-[#355C4D]' : 'text-[#737373] group-hover:text-[#222222]'
                   }`}
                   aria-hidden="true"
                 />
@@ -144,7 +132,7 @@ export function Sidebar({
               </span>
               {isActive && (
                 <ChevronRight
-                  className="relative z-10 h-3.5 w-3.5 text-teal-300 shrink-0"
+                  className="h-3.5 w-3.5 text-[#355C4D] shrink-0"
                   aria-hidden="true"
                 />
               )}
@@ -154,12 +142,12 @@ export function Sidebar({
       </nav>
 
       {/* Profile Button Footer */}
-      <div className="p-3 border-t border-[#172B47] shrink-0">
+      <div className="p-3 border-t border-[#E7E7E4] shrink-0">
         <div
-          className={`flex items-center justify-between gap-2 rounded-xl p-2 border transition-colors ${
+          className={`flex items-center justify-between gap-2 rounded-lg p-2 border transition-colors ${
             activeView === 'profile'
-              ? 'bg-[#13253E] border-[#14B8A6]/50'
-              : 'bg-[#0E2036] border-[#1B314E] hover:border-[#294870]'
+              ? 'bg-teal-50 border-[#D8E2DD]'
+              : 'bg-[#FAFAF8] border-[#E7E7E4] hover:border-[#D4D4CE]'
           }`}
         >
           <button
@@ -172,16 +160,16 @@ export function Sidebar({
               <img
                 src={profilePhotoUrl}
                 alt={resolvedName}
-                className="h-9 w-9 rounded-full object-cover border-2 border-teal-400/50 shrink-0 transition-transform duration-150 group-hover:scale-105"
+                className="h-8 w-8 rounded-full object-cover border border-[#E7E7E4] shrink-0"
               />
             ) : (
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0D9488] text-white text-xs font-bold shrink-0 transition-transform duration-150 group-hover:scale-105">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#355C4D] text-white text-xs font-medium shrink-0">
                 {initials}
               </div>
             )}
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-white truncate">{resolvedName}</p>
-              <p className="text-[11px] text-teal-300/80 truncate">
+              <p className="text-sm font-medium text-[#222222] truncate">{resolvedName}</p>
+              <p className="text-[11px] text-[#737373] truncate">
                 Profile &amp; Progress
               </p>
             </div>
@@ -191,7 +179,7 @@ export function Sidebar({
             onClick={onLogout}
             aria-label="Log out"
             title="Log out"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#1B3252] transition-colors shrink-0"
+            className="p-1.5 rounded-md text-[#737373] hover:text-[#222222] hover:bg-slate-200 transition-colors shrink-0"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />
           </button>

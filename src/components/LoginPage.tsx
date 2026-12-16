@@ -108,98 +108,78 @@ export function LoginPage({ theme, onToggleTheme, onSuccess }: LoginPageProps) {
   };
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-white text-slate-900">
-      {/* Left Showcase Rail */}
-      <aside className="hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between bg-[#0B192C] text-slate-100 p-10 xl:p-14 relative overflow-hidden border-r border-[#172B47]">
-        {/* Architectural coordinate grid */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.07]"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, #5eead4 1px, transparent 1px), linear-gradient(to bottom, #5eead4 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-          }}
-        />
-
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-[#FAFAF8] text-[#222222]">
+      {/* Left Editorial Rail */}
+      <aside className="hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between bg-[#355C4D] text-[#FAFAF8] p-10 xl:p-14 border-r border-[#2A4A3E]">
         {/* Brand Header */}
-        <div className="relative z-10 flex items-center gap-3">
-          <motion.div
-            whileHover={{ scale: 1.06, rotate: -4 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 20 }}
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0D9488] text-white shadow-sm"
-          >
-            <Briefcase className="h-5 w-5" aria-hidden="true" />
-          </motion.div>
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#FAFAF8]/15 border border-[#FAFAF8]/20 text-[#FAFAF8]">
+            <Briefcase className="h-4 w-4" aria-hidden="true" />
+          </div>
           <div>
-            <span className="block text-lg font-bold tracking-tight text-white">IntervYou</span>
-            <span className="block text-xs font-medium text-teal-300/80">Interview Prep</span>
+            <span className="block text-base font-semibold tracking-tight text-[#FAFAF8]">IntervYou</span>
+            <span className="block text-xs text-[#D8E2DD]">Interview Prep</span>
           </div>
         </div>
 
         {/* Core Thesis & Workflow Proof */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-10 max-w-xl space-y-8 my-auto py-8"
-        >
-          <div className="space-y-4">
+        <div className="max-w-xl space-y-8 my-auto py-8">
+          <div className="space-y-3">
             <h1
-              className="text-3xl xl:text-4xl font-bold tracking-tight text-white leading-[1.14]"
+              className="text-2xl xl:text-3xl font-medium tracking-tight text-[#FAFAF8] leading-snug"
               style={{ textWrap: 'balance' }}
             >
               Step into every technical interview prepared.
             </h1>
-            <p className="text-base text-slate-300 leading-relaxed max-w-lg">
+            <p className="text-sm text-[#D8E2DD] leading-relaxed max-w-lg">
               One focused workspace to refine your resume, rehearse role-specific questions in exam
               mode, and close concept gaps before interview day.
             </p>
           </div>
 
-          <div className="border border-[#1A314F] rounded-xl bg-[#081322]/80 divide-y divide-[#172B47]">
+          <div className="border border-[#FAFAF8]/20 rounded-[10px] bg-[#2A4A3E]/55 divide-y divide-[#FAFAF8]/15">
             {WORKFLOW_STAGES.map((item) => (
               <div
                 key={item.stage}
-                className="group flex items-center justify-between gap-4 px-4 py-3.5 hover:bg-[#10233C]/70 transition-colors"
+                className="flex items-center justify-between gap-4 px-4 py-3.5"
               >
                 <div className="flex items-start gap-3 min-w-0">
                   <CheckCircle2
-                    className="h-4 w-4 text-teal-400 shrink-0 mt-0.5 transition-transform duration-150 group-hover:scale-110"
+                    className="h-4 w-4 text-[#D8E2DD] shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-white">{item.stage}</p>
-                    <p className="text-xs text-slate-400 truncate">{item.detail}</p>
+                    <p className="text-sm font-medium text-[#FAFAF8]">{item.stage}</p>
+                    <p className="text-xs text-[#C4D3CC] truncate">{item.detail}</p>
                   </div>
                 </div>
-                <span className="text-xs font-mono tabular-nums text-amber-400 shrink-0">
+                <span className="text-xs font-mono tabular-nums text-[#D8E2DD] shrink-0">
                   {item.metric}
                 </span>
               </div>
             ))}
           </div>
-        </motion.div>
+        </div>
 
         {/* Quiet Footer */}
-        <div className="relative z-10 flex items-center justify-between text-xs text-slate-400 pt-4 border-t border-[#172B47]">
+        <div className="flex items-center justify-between text-xs text-[#C4D3CC] pt-4 border-t border-[#FAFAF8]/15">
           <span>Role-specific evaluation &amp; ATS scoring</span>
-          <span className="text-teal-300/90">Groq AI · Light &amp; Dark</span>
+          <span>Groq AI · Light &amp; Dark</span>
         </div>
       </aside>
 
       {/* Right Authentication Canvas */}
-      <main className="lg:col-span-6 xl:col-span-5 flex flex-col justify-between p-0 lg:p-12 bg-[#F5F7F8] bg-doodle-pattern relative">
+      <main className="lg:col-span-6 xl:col-span-5 flex flex-col justify-between p-0 lg:p-12 bg-[#FAFAF8] bg-doodle-pattern relative">
         {/* Mobile Brand Showcase Banner */}
-        <div className="lg:hidden bg-[#0B192C] text-white px-6 py-5 border-b border-[#172B47] space-y-3">
+        <div className="lg:hidden bg-[#355C4D] text-[#FAFAF8] px-6 py-5 border-b border-[#2A4A3E] space-y-3">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0D9488] text-white">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FAFAF8]/15 border border-[#FAFAF8]/20 text-[#FAFAF8]">
                 <Briefcase className="h-4 w-4" aria-hidden="true" />
               </div>
               <div>
-                <span className="block text-sm font-bold text-white">IntervYou</span>
-                <span className="block text-[11px] text-teal-300/80">Interview Prep</span>
+                <span className="block text-sm font-semibold text-[#FAFAF8]">IntervYou</span>
+                <span className="block text-[11px] text-[#D8E2DD]">Interview Prep</span>
               </div>
             </div>
 
@@ -208,51 +188,45 @@ export function LoginPage({ theme, onToggleTheme, onSuccess }: LoginPageProps) {
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="inline-flex h-8 w-8 items-center justify-center text-slate-100 bg-[#132642] border border-[#24426B] hover:bg-[#193255] rounded-lg transition-colors"
+              className="inline-flex h-8 w-8 items-center justify-center text-[#FAFAF8] bg-[#2A4A3E] border border-[#FAFAF8]/20 hover:bg-[#233E34] rounded-lg transition-colors"
             >
               {theme === 'dark' ? (
-                <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                <Sun className="h-4 w-4 text-[#FAFAF8]" aria-hidden="true" />
               ) : (
-                <Moon className="h-4 w-4 text-teal-300" aria-hidden="true" />
+                <Moon className="h-4 w-4 text-[#FAFAF8]" aria-hidden="true" />
               )}
             </button>
           </div>
-          <p className="text-sm font-medium text-slate-200 leading-snug">
+          <p className="text-sm font-medium text-[#D8E2DD] leading-snug">
             Step into every technical interview prepared.
           </p>
         </div>
 
         {/* Desktop Top Theme Toggle */}
         <div className="hidden lg:flex items-center justify-end">
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+          <button
             type="button"
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="inline-flex h-8 w-8 items-center justify-center text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors"
+            className="inline-flex h-8 w-8 items-center justify-center text-[#222222] bg-white border border-[#E7E7E4] hover:bg-[#FAFAF8] rounded-lg transition-colors"
           >
             {theme === 'dark' ? (
-              <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
+              <Sun className="h-4 w-4 text-[#82B29D]" aria-hidden="true" />
             ) : (
-              <Moon className="h-4 w-4 text-slate-600" aria-hidden="true" />
+              <Moon className="h-4 w-4 text-[#737373]" aria-hidden="true" />
             )}
-          </motion.button>
+          </button>
         </div>
 
         {/* Centered Form */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          className="w-full max-w-sm mx-auto my-auto px-6 py-8 lg:px-0 space-y-6"
-        >
+        <div className="w-full max-w-sm mx-auto my-auto px-4 py-8 lg:px-0">
+          <div className="bg-white border border-[#E7E7E4] rounded-[10px] p-6 sm:p-7 card-elevated space-y-6">
           <div className="space-y-1.5">
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h2 className="text-xl font-medium tracking-tight text-[#222222]">
               {mode === 'login' ? 'Sign in to your workspace' : 'Create your profile'}
             </h2>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-[#737373]">
               {mode === 'login'
                 ? 'Enter your credentials to resume your interview prep.'
                 : 'Set up your profile with an email and 8+ character password.'}
@@ -443,9 +417,10 @@ export function LoginPage({ theme, onToggleTheme, onSuccess }: LoginPageProps) {
               )}
             </motion.button>
           </form>
-        </motion.div>
+          </div>
+        </div>
 
-        <p className="text-center text-xs text-slate-500 pb-6 lg:pb-0 px-6 lg:px-0">
+        <p className="text-center text-xs text-[#737373] pb-6 lg:pb-0 px-6 lg:px-0">
           Your session progress and profile stay synced in your workspace.
         </p>
       </main>
