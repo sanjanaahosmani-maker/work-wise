@@ -219,6 +219,12 @@ export function MockInterviewPage({ onSessionCompleted }: MockInterviewPageProps
       <div
         role="tablist"
         aria-label="Mock interview mode"
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            setMode((prev) => (prev === 'text' ? 'voice' : 'text'));
+          }
+        }}
         className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl"
       >
         <motion.button

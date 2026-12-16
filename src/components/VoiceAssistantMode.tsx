@@ -644,8 +644,15 @@ export function VoiceAssistantMode({ onSessionCompleted }: VoiceAssistantModePro
 
               {/* Live Spoken Transcript */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-700">Live Transcript</span>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-slate-700">Live Transcript</span>
+                    {combinedLiveTranscript && (
+                      <span className="font-mono tabular-nums text-[11px] text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded">
+                        {combinedLiveTranscript.split(/\s+/).filter(Boolean).length} words
+                      </span>
+                    )}
+                  </div>
                   <span className="text-slate-500">
                     Auto-submits after ~1.8s pause in speech
                   </span>

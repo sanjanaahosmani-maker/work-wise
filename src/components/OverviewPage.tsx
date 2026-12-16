@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { motion } from 'motion/react';
 import {
   Bar,
@@ -23,30 +23,40 @@ export function OverviewPage({ stats, onNavigate }: OverviewPageProps) {
     stats.mockSessionsCompleted
   );
 
-  const metricCards = [
+  const metricCards: Array<{
+    label: string;
+    value: string | number;
+    caption: string;
+    accent: string;
+    targetView: WorkspaceView;
+  }> = [
     {
       label: 'Latest ATS Score',
       value: stats.lastAtsScore !== null ? `${stats.lastAtsScore}/100` : '—',
       caption: `${stats.atsChecksRun} ${stats.atsChecksRun === 1 ? 'check' : 'checks'} completed`,
       accent: 'text-teal-700',
+      targetView: 'ats-checker',
     },
     {
       label: 'Questions Practiced',
       value: stats.questionsPracticed,
       caption: 'Evaluated across Q&A & mocks',
       accent: 'text-slate-900',
+      targetView: 'mock-interview',
     },
     {
       label: 'Topics Mastered',
       value: stats.topicsStudied.length,
       caption: 'Tracked in Study Concepts',
       accent: 'text-emerald-700',
+      targetView: 'study-concepts',
     },
     {
       label: 'Latest Mock Score',
       value: stats.lastMockScore !== null ? `${stats.lastMockScore}%` : '—',
       caption: `${stats.mockSessionsCompleted} ${stats.mockSessionsCompleted === 1 ? 'session' : 'sessions'} finished`,
       accent: 'text-amber-700',
+      targetView: 'mock-interview',
     },
   ];
 
@@ -102,19 +112,27 @@ export function OverviewPage({ stats, onNavigate }: OverviewPageProps) {
       <section aria-label="Preparation summary">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {metricCards.map((card, i) => (
-            <motion.div
+            <motion.button
               key={card.label}
+              type="button"
+              onClick={() => onNavigate(card.targetView)}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.25, delay: i * 0.04, ease: [0.16, 1, 0.3, 1] }}
-              className="bg-white border border-slate-200 rounded-xl p-5 card-elevated card-interactive hover:border-teal-300"
+              className="group text-left bg-white border border-slate-200 rounded-xl p-5 card-elevated card-interactive hover:border-teal-300 focus-visible:outline-2 focus-visible:outline-teal-600"
             >
-              <p className="text-xs font-medium text-slate-500">{card.label}</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-slate-500">{card.label}</p>
+                <ArrowUpRight
+                  className="h-3.5 w-3.5 text-slate-400 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity shrink-0"
+                  aria-hidden="true"
+                />
+              </div>
               <p className={`mt-2 text-2xl font-bold font-mono tabular-nums ${card.accent}`}>
                 {card.value}
               </p>
               <p className="mt-1 text-xs text-slate-500">{card.caption}</p>
-            </motion.div>
+            </motion.button>
           ))}
         </div>
       </section>
@@ -145,7 +163,11 @@ export function OverviewPage({ stats, onNavigate }: OverviewPageProps) {
           </div>
         </div>
 
-        <div className="h-64 w-full min-w-0">
+        <div
+          role="img"
+          aria-label="Bar chart of weekly questions practiced and mock sessions completed"
+          className="h-64 w-full min-w-0"
+        >
           <ResponsiveContainer width="100%" height={256}>
             <BarChart
               data={trendData}
