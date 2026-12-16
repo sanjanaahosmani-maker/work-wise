@@ -25,6 +25,7 @@ export interface StoredVoiceTurn {
 
 export interface StoredVoiceSession {
   id: string;
+  userId?: string;
   userEmail?: string;
   role: string;
   interviewType: VoiceInterviewType;
@@ -308,6 +309,7 @@ async function saveVoiceSessionToFirestore(session: StoredVoiceSession): Promise
 
 export async function createVoiceSessionAsync(params: {
   id: string;
+  userId?: string;
   userEmail?: string;
   role: string;
   interviewType: VoiceInterviewType;
@@ -319,9 +321,11 @@ export async function createVoiceSessionAsync(params: {
   firstIdealAnswer: string;
 }): Promise<StoredVoiceSession> {
   const session = createVoiceSession(params);
-  const enriched = params.userEmail
-    ? { ...session, userEmail: params.userEmail.toLowerCase() }
-    : session;
+  const enriched: StoredVoiceSession = {
+    ...session,
+    ...(params.userId ? { userId: params.userId } : {}),
+    ...(params.userEmail ? { userEmail: params.userEmail.toLowerCase() } : {}),
+  };
   if (isFirebaseEnabled()) {
     await saveVoiceSessionToFirestore(enriched);
   }
@@ -418,33 +422,23 @@ export async function completeVoiceSessionAsync(
 }
 
 export async function listCompletedVoiceReportsAsync(
-  limit = 20
+  limit = 20,
+  userId?: string,
+  userEmail?: string
 ): Promise<VoiceSessionReport[]> {
-  if (!isFirebaseEnabled()) {
-    return listCompletedVoiceReports(limit);
+  if (!userId && !userEmail) {
+    return [];
   }
-  const db = getFirestoreInstance();
-  if (!db) return listCompletedVoiceReports(limit);
-
-  try {
-    const snap = await db
-      .collection(COLLECTIONS.VOICE_SESSIONS)
-      .where('status', '==', 'completed')
-      .get();
-    const reports: VoiceSessionReport[] = [];
-    snap.forEach((doc) => {
-      const data = doc.data() as StoredVoiceSession;
-      if (data.report) reports.push(data.report);
-    });
-    reports.sort((a, b) => (a.completedAt || '').localeCompare(b.completedAt || ''));
-    return reports.slice(-limit);
-  } catch (err) {
-    console.error('[VoiceSessionStore] Failed to list reports from Firestore:', err);
-    return listCompletedVoiceReports(limit);
-  }
+  const sessions = await listCompletedVoiceSessionsAsync(userId, userEmail);
+  const reports = sessions
+    .map((s) => s.report)
+    .filter((r): r is VoiceSessionReport => Boolean(r));
+  reports.sort((a, b) => (a.completedAt || '').localeCompare(b.completedAt || ''));
+  return reports.slice(-limit);
 }
 
 export async function listCompletedVoiceSessionsAsync(
+  userId?: string,
   userEmail?: string
 ): Promise<StoredVoiceSession[]> {
   const targetEmail = userEmail?.trim().toLowerCase();
@@ -480,7 +474,9 @@ export async function listCompletedVoiceSessionsAsync(
   }
 
   return Array.from(byId.values()).filter((s) => {
-    if (!targetEmail) return true;
-    return !s.userEmail || s.userEmail === targetEmail;
+    if (!userId && !targetEmail) return false;
+    if (userId && s.userId) return s.userId === userId;
+    if (targetEmail && s.userEmail) return s.userEmail === targetEmail;
+    return false;
   });
 }

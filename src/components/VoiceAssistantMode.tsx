@@ -72,9 +72,13 @@ export function VoiceAssistantMode({ authToken, onSessionCompleted }: VoiceAssis
     elapsedRef.current = elapsedSeconds;
   }, [sessionId, elapsedSeconds]);
 
-  // Load saved SQLite history on mount
+  // Load saved history on mount for current user
   useEffect(() => {
-    apiRequest<{ success: boolean; history: VoiceSessionReport[] }>('/voice-interview/history')
+    apiRequest<{ success: boolean; history: VoiceSessionReport[] }>(
+      '/voice-interview/history',
+      {},
+      authToken
+    )
       .then((res) => {
         if (Array.isArray(res.history)) {
           setHistory(res.history);

@@ -20,7 +20,7 @@ import type {
   WorkspaceView,
 } from './types';
 
-const STATS_STORAGE_KEY = 'ai_interview_prep_suite_stats_v1';
+const STATS_STORAGE_PREFIX = 'workwise_user_stats_v2_';
 const THEME_STORAGE_KEY = 'workwise_theme_v1';
 
 function loadSavedTheme(): 'light' | 'dark' {
@@ -37,6 +37,7 @@ const DEFAULT_STATS: WorkspaceStats = {
   resumesBuilt: 0,
   atsChecksRun: 0,
   questionsPracticed: 0,
+  qaQuestionsPracticed: 0,
   topicsStudied: [],
   mockSessionsCompleted: 0,
   lastAtsScore: null,
@@ -79,9 +80,9 @@ function loadUserProfile(user: AuthUser): UserProfileDetails {
   }
 }
 
-function loadSavedStats(): WorkspaceStats {
+function loadUserStats(user: AuthUser): WorkspaceStats {
   try {
-    const raw = window.localStorage.getItem(STATS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(`${STATS_STORAGE_PREFIX}${user.email.toLowerCase()}`);
     if (!raw) return DEFAULT_STATS;
     const parsed = JSON.parse(raw) as Partial<WorkspaceStats>;
     return {
@@ -103,7 +104,8 @@ export default function App() {
     return 'overview';
   });
 
-  const [stats, setStats] = useState<WorkspaceStats>(loadSavedStats);
+  const [stats, setStats] = useState<WorkspaceStats>(DEFAULT_STATS);
+  const [statsLoading, setStatsLoading] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(loadSavedTheme);
   const [sharedResumeText, setSharedResumeText] = useState('');
   const [pendingStudyConcept, setPendingStudyConcept] =
@@ -131,10 +133,15 @@ export default function App() {
   }, [activeView]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(stats));
-    } catch {
-      // Ignore storage quota errors
+    if (user) {
+      try {
+        window.localStorage.setItem(
+          `${STATS_STORAGE_PREFIX}${user.email.toLowerCase()}`,
+          JSON.stringify(stats)
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
     }
     if (user && authToken && cloudHydratedRef.current) {
       void apiRequest('/user/stats', {
@@ -168,6 +175,8 @@ export default function App() {
       cloudHydratedRef.current = false;
       setUser(null);
       setAuthToken(null);
+      setUserProfile(null);
+      setStats(DEFAULT_STATS);
     }
   };
 
@@ -195,6 +204,7 @@ export default function App() {
   const handleQuestionPracticed = () => {
     setStats((prev) => ({
       ...prev,
+      qaQuestionsPracticed: (prev.qaQuestionsPracticed ?? 0) + 1,
       questionsPracticed: prev.questionsPracticed + 1,
     }));
   };
@@ -218,6 +228,17 @@ export default function App() {
       questionsPracticed: prev.questionsPracticed + questionsAnswered,
       lastMockScore: averageScore,
     }));
+    if (authToken) {
+      void apiRequest<{
+        success: boolean;
+        profile: UserProfileDetails | null;
+        stats: WorkspaceStats;
+      }>('/user/data', {}, authToken)
+        .then((res) => {
+          if (res.stats) setStats(res.stats);
+        })
+        .catch(() => {});
+    }
   };
 
   if (!user) {
@@ -227,10 +248,12 @@ export default function App() {
         onToggleTheme={toggleTheme}
         onSuccess={(authedUser, token) => {
           cloudHydratedRef.current = false;
+          setStatsLoading(true);
           setUser(authedUser);
           setAuthToken(token);
           const localProfile = loadUserProfile(authedUser);
           setUserProfile(localProfile);
+          setStats(loadUserStats(authedUser));
 
           void apiRequest<{
             success: boolean;
@@ -256,25 +279,15 @@ export default function App() {
               }
 
               if (res.stats) {
-                const hasRemoteProgress =
-                  res.stats.resumesBuilt > 0 ||
-                  res.stats.atsChecksRun > 0 ||
-                  res.stats.questionsPracticed > 0 ||
-                  res.stats.mockSessionsCompleted > 0 ||
-                  res.stats.topicsStudied.length > 0;
-                if (hasRemoteProgress) {
-                  setStats(res.stats);
-                } else {
-                  void apiRequest('/user/stats', {
-                    method: 'PUT',
-                    body: JSON.stringify(stats),
-                  }, token).catch(() => {});
-                }
+                setStats(res.stats);
               }
               cloudHydratedRef.current = true;
             })
             .catch(() => {
               cloudHydratedRef.current = true;
+            })
+            .finally(() => {
+              setStatsLoading(false);
             });
         }}
       />
@@ -430,6 +443,7 @@ export default function App() {
                     profile={activeProfile}
                     onSaveProfile={handleSaveProfile}
                     stats={stats}
+                    loadingStats={statsLoading}
                     onNavigate={setActiveView}
                   />
                 )}

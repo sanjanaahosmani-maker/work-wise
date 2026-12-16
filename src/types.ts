@@ -137,6 +137,7 @@ export interface WorkspaceStats {
   resumesBuilt: number;
   atsChecksRun: number;
   questionsPracticed: number;
+  qaQuestionsPracticed?: number;
   topicsStudied: string[];
   mockSessionsCompleted: number;
   lastAtsScore: number | null;

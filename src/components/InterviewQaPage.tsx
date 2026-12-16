@@ -211,8 +211,11 @@ export function InterviewQaPage({ onQuestionPracticed, onKnowMore }: InterviewQa
           }),
         }
       );
+      const alreadyEvaluated = Boolean(feedbackMap[currentIndex]);
       setFeedbackMap((prev) => ({ ...prev, [currentIndex]: res.feedback }));
-      onQuestionPracticed();
+      if (!alreadyEvaluated) {
+        onQuestionPracticed();
+      }
     } catch (err) {
       setExamError(err instanceof Error ? err.message : 'Failed to evaluate answer.');
     } finally {

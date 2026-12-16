@@ -237,6 +237,78 @@ export function createApiApp() {
   // ========================
   // USER PROFILE & WORKSPACE STATS ROUTES (Firestore persisted)
   // ========================
+  async function computeLiveUserStats(
+    userId: string,
+    userEmail: string,
+    baseStats?: Awaited<ReturnType<typeof getWorkspaceStatsAsync>>
+  ) {
+    const [storedStats, completedMocks, completedVoices] = await Promise.all([
+      baseStats ? Promise.resolve(baseStats) : getWorkspaceStatsAsync(userEmail),
+      listCompletedMockSessionsAsync(userId, userEmail),
+      listCompletedVoiceSessionsAsync(userId, userEmail),
+    ]);
+
+    const completedEvaluatedMocks = completedMocks.filter((m) => m.feedback.length > 0);
+    const completedEvaluatedVoices = completedVoices.filter((v) => {
+      if (!v.report) return false;
+      const answeredCount = v.turns.filter(
+        (t) => t.userAnswer && t.userAnswer !== '[Skipped question]'
+      ).length;
+      return Math.max(answeredCount, v.report.questionFeedback?.length ?? 0) > 0;
+    });
+
+    const mockQuestionsFromText = completedEvaluatedMocks.reduce(
+      (sum, m) => sum + m.feedback.length,
+      0
+    );
+    const mockQuestionsFromVoice = completedEvaluatedVoices.reduce((sum, v) => {
+      const answeredCount = v.turns.filter(
+        (t) => t.userAnswer && t.userAnswer !== '[Skipped question]'
+      ).length;
+      return sum + Math.max(answeredCount, v.report?.questionFeedback?.length ?? 0);
+    }, 0);
+
+    type CompletedScoreRecord = { ms: number; score: number };
+    const scoreRecords: CompletedScoreRecord[] = [];
+    for (const m of completedEvaluatedMocks) {
+      const ms = Date.parse(m.completed_at || m.created_at);
+      if (!Number.isFinite(ms)) continue;
+      const avg = Math.round(
+        m.feedback.reduce((sum, item) => sum + item.feedback.score, 0) / m.feedback.length
+      );
+      scoreRecords.push({ ms, score: avg });
+    }
+    for (const v of completedEvaluatedVoices) {
+      if (!v.report) continue;
+      const ms = Date.parse(v.completedAt || v.report.completedAt || v.createdAt);
+      if (!Number.isFinite(ms)) continue;
+      scoreRecords.push({ ms, score: v.report.overallScore });
+    }
+    scoreRecords.sort((a, b) => a.ms - b.ms);
+    const latestMockScore =
+      scoreRecords.length > 0 ? scoreRecords[scoreRecords.length - 1].score : null;
+
+    const uniqueTopics = Array.from(new Set(storedStats.topicsStudied ?? []));
+    const qaPracticed =
+      typeof (storedStats as { qaQuestionsPracticed?: number }).qaQuestionsPracticed === 'number'
+        ? Math.max(
+            0,
+            Math.round((storedStats as { qaQuestionsPracticed?: number }).qaQuestionsPracticed!)
+          )
+        : 0;
+
+    return {
+      resumesBuilt: storedStats.resumesBuilt ?? 0,
+      atsChecksRun: storedStats.atsChecksRun ?? 0,
+      qaQuestionsPracticed: qaPracticed,
+      questionsPracticed: qaPracticed + mockQuestionsFromText + mockQuestionsFromVoice,
+      topicsStudied: uniqueTopics,
+      mockSessionsCompleted: completedEvaluatedMocks.length + completedEvaluatedVoices.length,
+      lastAtsScore: storedStats.lastAtsScore ?? null,
+      lastMockScore: latestMockScore,
+    };
+  }
+
   app.get('/api/user/data', async (req: Request, res: Response) => {
     const token = getBearerToken(req);
     const user = isFirebaseEnabled()
@@ -249,7 +321,7 @@ export function createApiApp() {
 
     const [profile, stats] = await Promise.all([
       getUserProfileAsync(user.email),
-      getWorkspaceStatsAsync(user.email),
+      computeLiveUserStats(user.id, user.email),
     ]);
     res.json({ success: true, profile, stats });
   });
@@ -296,20 +368,26 @@ export function createApiApp() {
         ? Math.max(0, Math.min(100, Math.round(val)))
         : null;
 
-    const stats = {
+    const statsToSave = {
       resumesBuilt: toInt(body.resumesBuilt),
       atsChecksRun: toInt(body.atsChecksRun),
+      qaQuestionsPracticed: toInt(body.qaQuestionsPracticed),
       questionsPracticed: toInt(body.questionsPracticed),
-      topicsStudied: Array.isArray(body.topicsStudied)
-        ? body.topicsStudied.filter((t): t is string => typeof t === 'string').slice(0, 200)
-        : [],
+      topicsStudied: Array.from(
+        new Set(
+          Array.isArray(body.topicsStudied)
+            ? body.topicsStudied.filter((t): t is string => typeof t === 'string').slice(0, 200)
+            : []
+        )
+      ),
       mockSessionsCompleted: toInt(body.mockSessionsCompleted),
       lastAtsScore: toNullableScore(body.lastAtsScore),
       lastMockScore: toNullableScore(body.lastMockScore),
     };
 
-    await saveWorkspaceStatsAsync(user.email, stats);
-    res.json({ success: true, stats });
+    await saveWorkspaceStatsAsync(user.email, statsToSave);
+    const liveStats = await computeLiveUserStats(user.id, user.email, statsToSave);
+    res.json({ success: true, stats: liveStats });
   });
 
   app.get('/api/user/analytics', async (req: Request, res: Response) => {
@@ -323,8 +401,8 @@ export function createApiApp() {
     }
 
     const [completedMocks, completedVoices] = await Promise.all([
-      listCompletedMockSessionsAsync(user.email),
-      listCompletedVoiceSessionsAsync(user.email),
+      listCompletedMockSessionsAsync(user.id, user.email),
+      listCompletedVoiceSessionsAsync(user.id, user.email),
     ]);
 
     type NormalizedSession = {
@@ -903,6 +981,7 @@ export function createApiApp() {
 
       // Use Firebase-enabled session creation
       const session = await createNewMockSessionAsync({
+        userId: authedUser?.id,
         userEmail: authedUser?.email,
         role,
         experience_level: experienceLevel,
@@ -1047,8 +1126,14 @@ export function createApiApp() {
   // ========================
   // VOICE ASSISTANT INTERVIEW ROUTES (SQLite + Firestore persisted)
   // ========================
-  app.get('/api/voice-interview/history', async (_req: Request, res: Response) => {
-    const history = await listCompletedVoiceReportsAsync(20);
+  app.get('/api/voice-interview/history', async (req: Request, res: Response) => {
+    const token = getBearerToken(req);
+    const authedUser = token
+      ? isFirebaseEnabled()
+        ? await verifySessionTokenAsync(token)
+        : verifySessionToken(token)
+      : null;
+    const history = await listCompletedVoiceReportsAsync(20, authedUser?.id, authedUser?.email);
     res.json({ success: true, history });
   });
 
@@ -1107,6 +1192,7 @@ export function createApiApp() {
       const sessionId = crypto.randomUUID();
       await createVoiceSessionAsync({
         id: sessionId,
+        userId: authedUser?.id,
         userEmail: authedUser?.email,
         role,
         interviewType,
@@ -1246,7 +1332,7 @@ export function createApiApp() {
       res.json({
         success: true,
         report: session.report,
-        history: await listCompletedVoiceReportsAsync(20),
+        history: await listCompletedVoiceReportsAsync(20, session.userId, session.userEmail),
       });
       return;
     }
@@ -1283,7 +1369,7 @@ export function createApiApp() {
       res.json({
         success: true,
         report,
-        history: await listCompletedVoiceReportsAsync(20),
+        history: await listCompletedVoiceReportsAsync(20, session.userId, session.userEmail),
       });
     } catch (err) {
       handleApiError(res, err, 'Failed to generate Voice Assistant session report.');

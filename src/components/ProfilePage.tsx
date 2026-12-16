@@ -26,6 +26,7 @@ interface ProfilePageProps {
   profile: UserProfileDetails;
   onSaveProfile: (next: UserProfileDetails) => void;
   stats: WorkspaceStats;
+  loadingStats?: boolean;
   onNavigate: (view: WorkspaceView) => void;
 }
 
@@ -36,6 +37,7 @@ export function ProfilePage({
   profile,
   onSaveProfile,
   stats,
+  loadingStats = false,
   onNavigate,
 }: ProfilePageProps) {
   const [activeTab, setActiveTab] = useState<'profile' | 'progress'>('profile');
@@ -417,36 +419,56 @@ export function ProfilePage({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18 }}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+            className="space-y-4"
           >
-            {progressItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.label}
-                  type="button"
-                  onClick={() => onNavigate(item.view)}
-                  className="group text-left bg-white border border-slate-200 hover:border-teal-300 card-elevated card-interactive rounded-xl p-5 space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-slate-500">{item.label}</span>
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-700 group-hover:scale-105 transition-transform">
-                      <Icon className="h-4 w-4" aria-hidden="true" />
+            {loadingStats && (
+              <div className="px-4 py-2.5 text-xs text-slate-600 bg-white border border-slate-200 rounded-lg">
+                Syncing your latest session progress...
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {progressItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => onNavigate(item.view)}
+                    className="group text-left bg-white border border-slate-200 hover:border-teal-300 card-elevated card-interactive rounded-xl p-5 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-slate-500">{item.label}</span>
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-700 group-hover:scale-105 transition-transform">
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                      </div>
                     </div>
-                  </div>
-                  <p className="text-3xl font-bold font-mono tabular-nums text-slate-900">
-                    {item.value}
-                  </p>
-                  <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-                    <span>{item.subtitle}</span>
-                    <ArrowRight
-                      className="h-3.5 w-3.5 text-teal-600 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all shrink-0"
-                      aria-hidden="true"
-                    />
-                  </div>
-                </button>
-              );
-            })}
+                    <p className="text-3xl font-bold font-mono tabular-nums text-slate-900">
+                      {loadingStats ? '…' : item.value}
+                    </p>
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                      <span>{item.subtitle}</span>
+                      <ArrowRight
+                        className="h-3.5 w-3.5 text-teal-600 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all shrink-0"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {!loadingStats &&
+              stats.resumesBuilt === 0 &&
+              stats.atsChecksRun === 0 &&
+              stats.questionsPracticed === 0 &&
+              stats.topicsStudied.length === 0 &&
+              stats.mockSessionsCompleted === 0 && (
+                <p className="text-xs text-slate-500">
+                  No completed activity recorded yet. Start a Resume, ATS Check, Study Concept, or
+                  Mock Interview to see your progress update automatically.
+                </p>
+              )}
           </motion.div>
         )}
       </AnimatePresence>

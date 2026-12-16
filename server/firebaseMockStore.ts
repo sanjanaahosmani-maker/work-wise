@@ -4,6 +4,7 @@ import type { ExperienceLevel, InterviewQuestion, MockFeedbackEntry } from '../s
 
 export interface MockSession {
   id: string;
+  userId?: string;
   userEmail?: string;
   role: string;
   experience_level: ExperienceLevel;
@@ -193,6 +194,7 @@ export function createNewMockSession(params: {
 }
 
 export async function createNewMockSessionAsync(params: {
+  userId?: string;
   userEmail?: string;
   role: string;
   experience_level: ExperienceLevel;
@@ -202,6 +204,7 @@ export async function createNewMockSessionAsync(params: {
   const sessionId = crypto.randomUUID();
   const session: MockSession = {
     id: sessionId,
+    ...(params.userId ? { userId: params.userId } : {}),
     ...(params.userEmail ? { userEmail: params.userEmail.toLowerCase() } : {}),
     role: params.role,
     experience_level: params.experience_level,
@@ -217,7 +220,10 @@ export async function createNewMockSessionAsync(params: {
   return session;
 }
 
-export async function listCompletedMockSessionsAsync(userEmail?: string): Promise<MockSession[]> {
+export async function listCompletedMockSessionsAsync(
+  userId?: string,
+  userEmail?: string
+): Promise<MockSession[]> {
   const targetEmail = userEmail?.trim().toLowerCase();
   const byId = new Map<string, MockSession>();
 
@@ -246,7 +252,9 @@ export async function listCompletedMockSessionsAsync(userEmail?: string): Promis
   }
 
   return Array.from(byId.values()).filter((s) => {
-    if (!targetEmail) return true;
-    return !s.userEmail || s.userEmail === targetEmail;
+    if (!userId && !targetEmail) return false;
+    if (userId && s.userId) return s.userId === userId;
+    if (targetEmail && s.userEmail) return s.userEmail === targetEmail;
+    return false;
   });
 }
